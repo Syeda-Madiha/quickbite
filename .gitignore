@@ -1,0 +1,7 @@
+quickbite-BE/
+.env
+__pycache__/
+*.pyc
+media/
+staticfiles/
+.idea/
