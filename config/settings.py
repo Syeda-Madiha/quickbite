@@ -42,9 +42,11 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.gis',
     'accounts',
     'restaurants',
     'orders',
+    'payments',
     'delivery',
     'analytics',
     'core',
@@ -86,6 +88,10 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
 DATABASES = {'default': env.db()}
+
+# Where the map libraries live. The addresses table has a `geography` column, which needs them.
+GDAL_LIBRARY_PATH = env.str('GDAL_LIBRARY_PATH', default=None)
+GEOS_LIBRARY_PATH = env.str('GEOS_LIBRARY_PATH', default=None)
 
 
 # Password validation
