@@ -15,7 +15,7 @@ class Order(models.Model):
         REJECTED = 'rejected', 'Rejected'
         CANCELLED = 'cancelled', 'Cancelled'
 
-    customer = models.ForeignKey('accounts.Customer', on_delete=models.PROTECT, related_name='orders')
+    customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='orders')
     branch = models.ForeignKey('restaurants.Branch', on_delete=models.PROTECT, related_name='orders')
     rider = models.ForeignKey(
         'accounts.Rider', on_delete=models.SET_NULL, null=True, blank=True, related_name='deliveries'
@@ -25,9 +25,18 @@ class Order(models.Model):
     delivery_fee = models.DecimalField(max_digits=12, decimal_places=2)
     tax = models.DecimalField(max_digits=12, decimal_places=2)
     total = models.DecimalField(max_digits=12, decimal_places=2)
+    # The restaurant's commission worked out at checkout, so it stays right
+    # even if the restaurant's commission_rate changes later.
+    commission_amount = models.DecimalField(max_digits=12, decimal_places=2)
     # A copy of the address at the moment of ordering, so the order stays right
     # even if the customer later edits or deletes that address.
     delivery_address = models.JSONField()
+    # What the customer tells the rider, for example "ring the bell twice".
+    delivery_notes = models.TextField(null=True, blank=True)
+    # Filled in as the delivery moves along. Empty until that step happens.
+    assigned_at = models.DateTimeField(null=True, blank=True)
+    picked_up_at = models.DateTimeField(null=True, blank=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
     placed_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

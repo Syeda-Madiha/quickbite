@@ -11,7 +11,7 @@ class PaymentAdmin(admin.ModelAdmin):
 
 @admin.register(Wallet)
 class WalletAdmin(admin.ModelAdmin):
-    list_display = ('id', 'customer', 'rider', 'restaurant', 'balance', 'currency', 'status')
+    list_display = ('id', 'customer', 'restaurant', 'balance', 'currency', 'status')
     list_filter = ('status',)
 
 

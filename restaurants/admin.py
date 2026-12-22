@@ -11,7 +11,7 @@ class RestaurantAdmin(admin.ModelAdmin):
 
 @admin.register(Branch)
 class BranchAdmin(admin.ModelAdmin):
-    list_display = ('restaurant', 'address', 'is_accepting_orders', 'opens_at', 'closes_at')
+    list_display = ('restaurant', 'address', 'delivery_fee', 'is_accepting_orders', 'opens_at', 'closes_at')
     list_filter = ('is_accepting_orders',)
 
 
@@ -21,4 +21,7 @@ class MenuItemAdmin(admin.ModelAdmin):
     list_filter = ('is_available',)
 
 
-admin.site.register(RestaurantStaff)
+@admin.register(RestaurantStaff)
+class RestaurantStaffAdmin(admin.ModelAdmin):
+    list_display = ('user', 'branch', 'role')
+    list_filter = ('role',)

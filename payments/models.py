@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 from core.fields import FixedCharField, ShortTextField
@@ -23,6 +24,12 @@ class Payment(models.Model):
 
     class Meta:
         db_table = 'payments'
+        constraints = [
+            # The database itself refuses a method that is not in the list above.
+            models.CheckConstraint(
+                condition=models.Q(method__in=['cash', 'card', 'wallet']), name='payment_method_is_defined'
+            ),
+        ]
 
     def __str__(self):
         return f'{self.amount} by {self.method} for order #{self.order_id}'
@@ -33,12 +40,10 @@ class Wallet(models.Model):
         ACTIVE = 'active', 'Active'
         FROZEN = 'frozen', 'Frozen'
 
-    # A wallet belongs to one customer, or one rider, or one restaurant. The other two stay empty.
+    # A wallet belongs to one customer or to one restaurant. The other stays empty.
+    # Riders have no wallet.
     customer = models.OneToOneField(
-        'accounts.Customer', on_delete=models.PROTECT, null=True, blank=True, related_name='wallet'
-    )
-    rider = models.OneToOneField(
-        'accounts.Rider', on_delete=models.PROTECT, null=True, blank=True, related_name='wallet'
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='wallet'
     )
     restaurant = models.OneToOneField(
         'restaurants.Restaurant', on_delete=models.PROTECT, null=True, blank=True, related_name='wallet'
@@ -52,16 +57,15 @@ class Wallet(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    models.Q(customer__isnull=False, rider__isnull=True, restaurant__isnull=True)
-                    | models.Q(customer__isnull=True, rider__isnull=False, restaurant__isnull=True)
-                    | models.Q(customer__isnull=True, rider__isnull=True, restaurant__isnull=False)
+                    models.Q(customer__isnull=False, restaurant__isnull=True)
+                    | models.Q(customer__isnull=True, restaurant__isnull=False)
                 ),
                 name='wallet_has_exactly_one_owner',
             ),
         ]
 
     def __str__(self):
-        owner = self.customer or self.rider or self.restaurant
+        owner = self.customer or self.restaurant
         return f'Wallet of {owner}: {self.balance} {self.currency}'
 
 

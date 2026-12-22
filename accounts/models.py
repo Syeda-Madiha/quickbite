@@ -1,4 +1,5 @@
-from django.contrib.auth.models import AbstractBaseUser, Group, PermissionsMixin, UserManager
+from django.contrib.auth.models import AbstractBaseUser, Group, PermissionsMixin
+from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.contrib.gis.db import models
 from django.core.validators import validate_email
@@ -6,7 +7,22 @@ from django.core.validators import validate_email
 from core.fields import ShortTextField
 
 
+class UserManager(DjangoUserManager):
+    def create_superuser(self, username, email=None, password=None, **extra_fields):
+        # An account made with `createsuperuser` is an admin account.
+        extra_fields.setdefault('user_type', 'admin')
+        return super().create_superuser(username, email, password, **extra_fields)
+
+
 class User(AbstractBaseUser, PermissionsMixin):
+    # What kind of account this is. One account has exactly one type.
+    # (Roles are separate: they say what the account is allowed to do.)
+    class UserType(models.TextChoices):
+        CUSTOMER = 'customer', 'Customer'
+        RIDER = 'rider', 'Rider'
+        RESTAURANT_STAFF = 'restaurant_staff', 'Restaurant staff'
+        ADMIN = 'admin', 'Admin'
+
     class Status(models.TextChoices):
         ACTIVE = 'active', 'Active'
         SUSPENDED = 'suspended', 'Suspended'
@@ -20,6 +36,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     phone = ShortTextField(unique=True)
     email = ShortTextField(unique=True, null=True, blank=True, validators=[validate_email])
     password = ShortTextField(db_column='password_hash')
+    user_type = ShortTextField(choices=UserType.choices, default=UserType.CUSTOMER)
     status = ShortTextField(choices=Status.choices, default=Status.ACTIVE)
     created_at = models.DateTimeField(auto_now_add=True)
     last_login = None  # AbstractBaseUser adds this column; the ERD doesn't have it
@@ -57,26 +74,19 @@ class Address(models.Model):
     line1 = ShortTextField()
     city = ShortTextField()
     location = models.PointField(geography=True)
+    is_default = models.BooleanField(default=False)
 
     class Meta:
         db_table = 'addresses'
         verbose_name_plural = 'addresses'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user'], condition=models.Q(is_default=True), name='one_default_address_per_user'
+            ),
+        ]
 
     def __str__(self):
         return f'{self.line1}, {self.city}'
-
-
-class Customer(models.Model):
-    user = models.OneToOneField(User, on_delete=models.CASCADE, primary_key=True, related_name='customer')
-    default_address = models.OneToOneField(
-        Address, on_delete=models.SET_NULL, null=True, blank=True, related_name='+'
-    )
-
-    class Meta:
-        db_table = 'customers'
-
-    def __str__(self):
-        return self.user.name or self.user.username
 
 
 class Rider(models.Model):
