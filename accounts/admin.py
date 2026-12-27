@@ -1,7 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import GroupAdmin, UserAdmin
 from django.contrib.auth.models import Group
-from django.contrib.gis.admin import GISModelAdmin
 
 from .models import Address, Rider, Role, User
 
@@ -15,30 +14,28 @@ class RoleAdmin(GroupAdmin):
 
 @admin.register(User)
 class CustomUserAdmin(UserAdmin):
-    list_display = ('username', 'name', 'phone', 'user_type', 'status', 'is_staff')
+    list_display = ('name', 'phone', 'user_type', 'status', 'is_staff')
     list_filter = ('user_type', 'status', 'is_staff', 'is_superuser', 'groups')
-    search_fields = ('username', 'name', 'phone', 'email')
-    ordering = ('username',)
-    readonly_fields = ('created_at',)
+    search_fields = ('name', 'phone', 'email')
+    ordering = ('name',)
+    readonly_fields = ('created_at', 'updated_at')
     fieldsets = (
-        (None, {'fields': ('username', 'password', 'user_type')}),
-        ('Personal info', {'fields': ('name', 'phone', 'email')}),
+        (None, {'fields': ('phone', 'password', 'user_type')}),
+        ('Personal info', {'fields': ('name', 'email')}),
         ('Permissions', {'fields': ('status', 'is_staff', 'is_superuser', 'groups', 'user_permissions')}),
-        ('Dates', {'fields': ('created_at',)}),
+        ('Dates', {'fields': ('created_at', 'updated_at')}),
     )
     add_fieldsets = (
         (None, {
             'classes': ('wide',),
-            'fields': ('username', 'user_type', 'name', 'phone', 'usable_password', 'password1', 'password2'),
+            'fields': ('phone', 'user_type', 'name', 'usable_password', 'password1', 'password2'),
         }),
     )
 
 
 @admin.register(Address)
-class AddressAdmin(GISModelAdmin):
+class AddressAdmin(admin.ModelAdmin):
     list_display = ('line1', 'city', 'label', 'user', 'is_default')
-    # Where the map opens (Lahore). Click on the map to set the location.
-    gis_widget_kwargs = {'attrs': {'default_lon': 74.35, 'default_lat': 31.52, 'default_zoom': 11}}
 
 
 @admin.register(Rider)

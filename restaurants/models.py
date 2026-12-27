@@ -1,23 +1,30 @@
 from django.conf import settings
-from django.core.validators import URLValidator
-from django.db import models
-
-from core.fields import ShortTextField
+from django.contrib.gis.db import models
 
 
 class Restaurant(models.Model):
     class Status(models.TextChoices):
-        PENDING = 'pending', 'Pending approval'
         ACTIVE = 'active', 'Active'
-        SUSPENDED = 'suspended', 'Suspended'
+        INACTIVE = 'inactive', 'Inactive'
 
-    name = ShortTextField()
-    logo_url = ShortTextField(null=True, blank=True, validators=[URLValidator()])
-    commission_rate = models.DecimalField(max_digits=5, decimal_places=2)
-    status = ShortTextField(choices=Status.choices, default=Status.PENDING)
+    name = models.CharField(max_length=150)
+    logo_url = models.URLField(max_length=2048, null=True, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
+    # The admin who added the restaurant. Restaurants can't sign up by themselves.
+    onboarded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='onboarded_restaurants',
+        db_column='onboarded_by',  # the ERD names this column onboarded_by, not onboarded_by_id
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = 'restaurants'
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=['active', 'inactive']), name='restaurant_status_is_defined'
+            ),
+        ]
 
     def __str__(self):
         return self.name
@@ -25,34 +32,29 @@ class Restaurant(models.Model):
 
 class Branch(models.Model):
     restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE, related_name='branches')
-    address = models.OneToOneField('accounts.Address', on_delete=models.PROTECT, related_name='branch')
+    address = models.CharField(max_length=255)
+    location = models.PointField(geography=True)
     delivery_radius = models.PositiveIntegerField(help_text='In metres')
-    # What this branch charges for delivery. The order copies it at checkout.
-    delivery_fee = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     is_accepting_orders = models.BooleanField(default=True)
     opens_at = models.TimeField()
     closes_at = models.TimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = 'branches'
         verbose_name_plural = 'branches'
 
     def __str__(self):
-        return f'{self.restaurant.name} ({self.address.city})'
+        return f'{self.restaurant.name} ({self.address})'
 
 
 class RestaurantStaff(models.Model):
     # The ERD uses (user_id, branch_id) together as the primary key. Django's admin site
     # can't show a table with a two-column primary key, so this table has its own id,
     # and the "one row per user per branch" rule is kept by the constraint below.
-    class Role(models.TextChoices):
-        OWNER = 'owner', 'Owner'
-        MANAGER = 'manager', 'Manager'
-        STAFF = 'staff', 'Staff'
-
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='staff_roles')
     branch = models.ForeignKey(Branch, on_delete=models.CASCADE, related_name='staff')
-    role = ShortTextField(choices=Role.choices, default=Role.STAFF)
 
     class Meta:
         db_table = 'restaurant_staff'
@@ -62,16 +64,19 @@ class RestaurantStaff(models.Model):
         ]
 
     def __str__(self):
-        return f'{self.user} ({self.role}) at {self.branch}'
+        return f'{self.user} at {self.branch}'
 
 
 class MenuItem(models.Model):
     branch = models.ForeignKey(Branch, on_delete=models.CASCADE, related_name='menu_items')
-    name = ShortTextField()
-    description = models.TextField(null=True, blank=True)
-    image_url = ShortTextField(null=True, blank=True, validators=[URLValidator()])
+    name = models.CharField(max_length=150)
+    description = models.CharField(max_length=1000, null=True, blank=True)
+    image_url = models.URLField(max_length=2048, null=True, blank=True)
     price = models.DecimalField(max_digits=12, decimal_places=2)
+    prep_minutes = models.PositiveIntegerField(default=15, help_text='Time to prepare this item')
     is_available = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
     # Soft delete: a removed item keeps its row (old orders still point to it) and gets a date here.
     deleted_at = models.DateTimeField(null=True, blank=True)
 

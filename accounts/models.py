@@ -1,17 +1,21 @@
-from django.contrib.auth.models import AbstractBaseUser, Group, PermissionsMixin
-from django.contrib.auth.models import UserManager as DjangoUserManager
-from django.contrib.auth.validators import UnicodeUsernameValidator
-from django.contrib.gis.db import models
-from django.core.validators import validate_email
-
-from core.fields import ShortTextField
+from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, Group, PermissionsMixin
+from django.core.validators import RegexValidator
+from django.db import models
 
 
-class UserManager(DjangoUserManager):
-    def create_superuser(self, username, email=None, password=None, **extra_fields):
+class UserManager(BaseUserManager):
+    def create_user(self, phone, password=None, **extra_fields):
+        user = self.model(phone=phone, **extra_fields)
+        user.set_password(password)  # stores a hash, never the password itself
+        user.save(using=self._db)
+        return user
+
+    def create_superuser(self, phone, password=None, **extra_fields):
         # An account made with `createsuperuser` is an admin account.
         extra_fields.setdefault('user_type', 'admin')
-        return super().create_superuser(username, email, password, **extra_fields)
+        extra_fields.setdefault('is_staff', True)
+        extra_fields.setdefault('is_superuser', True)
+        return self.create_user(phone, password, **extra_fields)
 
 
 class User(AbstractBaseUser, PermissionsMixin):
@@ -20,38 +24,51 @@ class User(AbstractBaseUser, PermissionsMixin):
     class UserType(models.TextChoices):
         CUSTOMER = 'customer', 'Customer'
         RIDER = 'rider', 'Rider'
-        RESTAURANT_STAFF = 'restaurant_staff', 'Restaurant staff'
+        STAFF = 'staff', 'Restaurant staff'
         ADMIN = 'admin', 'Admin'
 
     class Status(models.TextChoices):
         ACTIVE = 'active', 'Active'
-        SUSPENDED = 'suspended', 'Suspended'
+        BLOCKED = 'blocked', 'Blocked'
+        INACTIVE = 'inactive', 'Inactive'
 
-    # Not in the ERD: username, is_staff, and is_superuser (from PermissionsMixin).
-    # Django's login and admin site need them.
-    username = ShortTextField(unique=True, validators=[UnicodeUsernameValidator()])
+    # Not in the ERD: is_staff, and is_superuser (from PermissionsMixin).
+    # Django's admin site needs them.
     is_staff = models.BooleanField(default=False)
 
-    name = ShortTextField()
-    phone = ShortTextField(unique=True)
-    email = ShortTextField(unique=True, null=True, blank=True, validators=[validate_email])
-    password = ShortTextField(db_column='password_hash')
-    user_type = ShortTextField(choices=UserType.choices, default=UserType.CUSTOMER)
-    status = ShortTextField(choices=Status.choices, default=Status.ACTIVE)
+    name = models.CharField(max_length=100)
+    phone = models.CharField(
+        max_length=13, unique=True,
+        validators=[RegexValidator(r'^\+923\d{9}\Z', 'Enter the number as +923XXXXXXXXX.')],
+    )
+    email = models.EmailField(max_length=254, unique=True, null=True, blank=True)
+    password = models.CharField(max_length=255, db_column='password_hash')
+    user_type = models.CharField(max_length=20, choices=UserType.choices)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
     last_login = None  # AbstractBaseUser adds this column; the ERD doesn't have it
 
     objects = UserManager()
 
-    USERNAME_FIELD = 'username'
+    USERNAME_FIELD = 'phone'
     EMAIL_FIELD = 'email'
-    REQUIRED_FIELDS = ['name', 'phone']
+    REQUIRED_FIELDS = ['name']
 
     class Meta:
         db_table = 'users'
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(user_type__in=['customer', 'rider', 'staff', 'admin']),
+                name='user_type_is_defined',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(status__in=['active', 'blocked', 'inactive']), name='user_status_is_defined'
+            ),
+        ]
 
     def __str__(self):
-        return self.username
+        return f'{self.name} ({self.phone})'
 
     @property
     def is_active(self):
@@ -68,13 +85,15 @@ class User(AbstractBaseUser, PermissionsMixin):
 
 
 class Address(models.Model):
-    # Empty for a restaurant branch's address, which belongs to no user.
-    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True, related_name='addresses')
-    label = ShortTextField(null=True, blank=True)
-    line1 = ShortTextField()
-    city = ShortTextField()
-    location = models.PointField(geography=True)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='addresses')
+    label = models.CharField(max_length=50, null=True, blank=True)
+    line1 = models.CharField(max_length=255)
+    city = models.CharField(max_length=100)
+    lat = models.DecimalField(max_digits=9, decimal_places=6)
+    lng = models.DecimalField(max_digits=9, decimal_places=6)
     is_default = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = 'addresses'
@@ -101,16 +120,26 @@ class Rider(models.Model):
         REJECTED = 'rejected', 'Rejected'
 
     user = models.OneToOneField(User, on_delete=models.CASCADE, primary_key=True, related_name='rider')
-    vehicle_type = ShortTextField(choices=VehicleType.choices)
-    license_no = ShortTextField()
-    verification_status = ShortTextField(choices=VerificationStatus.choices, default=VerificationStatus.PENDING)
+    vehicle_type = models.CharField(max_length=30, choices=VehicleType.choices)
+    license_no = models.CharField(max_length=50)
+    verification_status = models.CharField(
+        max_length=20, choices=VerificationStatus.choices, default=VerificationStatus.PENDING
+    )
     is_online = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = 'riders'
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(verification_status__in=['pending', 'verified', 'rejected']),
+                name='rider_verification_status_is_defined',
+            ),
+        ]
 
     def __str__(self):
-        return self.user.name or self.user.username
+        return self.user.name
 
 
 class Role(Group):

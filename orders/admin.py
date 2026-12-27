@@ -16,6 +16,6 @@ class OrderStatusHistoryInline(admin.TabularInline):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ('id', 'customer', 'branch', 'status', 'total', 'placed_at')
-    list_filter = ('status',)
+    list_display = ('id', 'customer', 'branch', 'status', 'total', 'payment_method', 'payment_status', 'placed_at')
+    list_filter = ('status', 'payment_method', 'payment_status')
     inlines = [OrderItemInline, OrderStatusHistoryInline]
