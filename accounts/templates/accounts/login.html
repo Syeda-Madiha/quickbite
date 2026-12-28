@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+
+{% block title %}Log in · QuickBite{% endblock %}
+
+{% block content %}
+  <h1>Log in</h1>
+
+  <form method="post">
+    {# Proves the form was sent from our own page. Django rejects a POST without it. #}
+    {% csrf_token %}
+
+    {# Errors that aren't about one field, e.g. "wrong phone or password". #}
+    {{ form.non_field_errors }}
+
+    <p>
+      {{ form.username.label_tag }}
+      {{ form.username }}
+      <small>Format: +923XXXXXXXXX</small>
+      {{ form.username.errors }}
+    </p>
+
+    <p>
+      {{ form.password.label_tag }}
+      {{ form.password }}
+      {{ form.password.errors }}
+    </p>
+
+    {# If the user was sent here from a page that needs login, go back there after. #}
+    <input type="hidden" name="next" value="{{ next }}">
+
+    <button type="submit">Log in</button>
+  </form>
+
+  <p>New to QuickBite? <a href="{% url 'accounts:signup' %}">Sign up</a></p>
+{% endblock %}

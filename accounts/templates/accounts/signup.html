@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+
+{% block title %}Sign up · QuickBite{% endblock %}
+
+{% block content %}
+  <h1>Create your account</h1>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+
+    {{ form.non_field_errors }}
+
+    {# Django renders each field for us: label, input, help text and errors. #}
+    {% for field in form %}
+      {{ field.as_field_group }}
+    {% endfor %}
+
+    <button type="submit">Sign up</button>
+  </form>
+
+  <p>Already have an account? <a href="{% url 'accounts:login' %}">Log in</a></p>
+{% endblock %}

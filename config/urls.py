@@ -15,8 +15,16 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
+from django.views.generic import TemplateView
 
 urlpatterns = [
+    # The home page: templates/home.html. A TemplateView only renders a template,
+    # with no extra data; `user` is still available because every template gets it.
+    # LOGIN_REDIRECT_URL and LOGOUT_REDIRECT_URL point here by its name, 'home'.
+    path('', TemplateView.as_view(template_name='home.html'), name='home'),
     path('admin/', admin.site.urls),
+    # Every URL in accounts/urls.py starts with /accounts/
+    # e.g. 'login/' there becomes /accounts/login/
+    path('accounts/', include('accounts.urls')),
 ]

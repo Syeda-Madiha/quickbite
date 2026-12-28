@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  {% if user.is_authenticated %}
+    <h1>Hi {{ user.name }}, what are you craving today?</h1>
+    <p>Restaurants and ordering are coming soon.</p>
+  {% else %}
+    <h1>Welcome to QuickBite</h1>
+    <p>Food from your favourite restaurants, delivered fast.</p>
+    <p>
+      <a href="{% url 'accounts:signup' %}">Create an account</a>
+      or <a href="{% url 'accounts:login' %}">log in</a> to start ordering.
+    </p>
+  {% endif %}
+{% endblock %}

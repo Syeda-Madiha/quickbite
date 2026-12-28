@@ -54,6 +54,13 @@ INSTALLED_APPS = [
 
 AUTH_USER_MODEL = 'accounts.User'
 
+# Where Django sends people around login and logout.
+# These are URL *names*, not paths, so they keep working if a URL changes.
+# 'accounts:login' is created in step 3 and 'home' in step 7.
+LOGIN_URL = 'accounts:login'    # not logged in + page needs login -> go here
+LOGIN_REDIRECT_URL = 'home'     # after a successful login -> go here
+LOGOUT_REDIRECT_URL = 'home'    # after logout -> go here
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -69,7 +76,9 @@ ROOT_URLCONF = 'config.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        # Project-wide templates (like base.html) live in quickbite/templates/.
+        # App-specific templates still live inside each app (APP_DIRS below).
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [

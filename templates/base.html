@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}QuickBite{% endblock %}</title>
+</head>
+<body>
+  <header>
+    <a href="{% url 'home' %}">QuickBite</a>
+
+    {# `user` is available in every template (the auth context processor adds it). #}
+    {% if user.is_authenticated %}
+      <span>Hi, {{ user.name }}</span>
+      {# Logout must be a POST, so it's a small form with a button, not a link. #}
+      <form method="post" action="{% url 'accounts:logout' %}" style="display: inline">
+        {% csrf_token %}
+        <button type="submit">Log out</button>
+      </form>
+    {% else %}
+      <a href="{% url 'accounts:login' %}">Log in</a>
+      <a href="{% url 'accounts:signup' %}">Sign up</a>
+    {% endif %}
+  </header>
+
+  {# One-time messages from Django's messages framework, e.g. "Welcome to QuickBite!". #}
+  {# Each one shows once, then it's gone. #}
+  {% if messages %}
+    <ul class="messages">
+      {% for message in messages %}
+        <li class="{{ message.tags }}">{{ message }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  <main>
+    {# Each page fills this slot with its own content. #}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
