@@ -36,10 +36,16 @@ class CustomUserAdmin(UserAdmin):
 @admin.register(Address)
 class AddressAdmin(admin.ModelAdmin):
     list_display = ('line1', 'city', 'label', 'user', 'is_default')
+    list_select_related = ('user',)
+    # With a lot of users, a dropdown listing all of them makes this form freeze.
+    # These fields show an id box with a search button instead.
+    raw_id_fields = ('user',)
 
 
 @admin.register(Rider)
 class RiderAdmin(admin.ModelAdmin):
     list_display = ('user', 'vehicle_type', 'verification_status', 'is_online')
     list_filter = ('verification_status', 'is_online')
+    list_select_related = ('user',)
+    raw_id_fields = ('user',)
 
