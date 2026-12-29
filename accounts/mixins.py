@@ -1,12 +1,29 @@
-from django.contrib.auth.mixins import UserPassesTestMixin
-from .models import User
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 
-class UserTypeRequiredMixin(UserPassesTestMixin):
-    user_type = None
+from core.ownership import roles_of
+
+from .models import Role
+
+
+class RoleRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
+    """Only people with `role_name` may open the page.
+
+    Not logged in -> the login page (LoginRequiredMixin).
+    Logged in with another role -> 403 "Sorry, you can't open this page".
+
+    This checks roles (Groups), like the rest of the project, not user_type:
+    roles are what decide what someone may do.
+    """
+
+    role_name = None
 
     def test_func(self):
-        user = self.request.user
-        return user.is_authenticated and user.user_type == self.user_type
+        return self.role_name in roles_of(self.request.user)
 
-class CustomerRequiredMixin(UserTypeRequiredMixin):
-    user_type = User.UserType.CUSTOMER
+
+class CustomerRequiredMixin(RoleRequiredMixin):
+    role_name = Role.CUSTOMER
+
+
+class RiderRequiredMixin(RoleRequiredMixin):
+    role_name = Role.RIDER

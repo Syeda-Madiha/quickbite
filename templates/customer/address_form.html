@@ -1,22 +1,39 @@
 {% extends 'base.html' %}
-{% block title %}Add an address{% endblock %}
+{% block title %}{% if address %}Edit address{% else %}Add an address{% endif %} · QuickBite{% endblock %}
+{% block container_class %}container-narrow{% endblock %}
+
 {% block content %}
-<h1>Add an address</h1>
-<form method="post">
-  {% csrf_token %}
-  {{ form.as_p }}
-  <button type="button" id="locate">Use my location</button>
-  <button>Save</button>
-</form>
-<script>
-  document.getElementById('locate').addEventListener('click', () => {
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        document.getElementById('id_lat').value = position.coords.latitude.toFixed(6);
-        document.getElementById('id_lng').value = position.coords.longitude.toFixed(6);
-      },
-      () => alert('Could not get your location. Please type it in.')
-    );
-  });
-</script>
+  <a class="back-link" href="{% url 'accounts:addresses' %}">← My addresses</a>
+  <div class="card">
+    {# Used for adding and editing: UpdateView passes `address`, the add page doesn't. #}
+    <h1>{% if address %}Edit address{% else %}Add an address{% endif %}</h1>
+    <p class="muted">Riders use the map point to find you, so set it as exactly as you can.</p>
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include 'includes/form.html' %}
+      <p>
+        <button type="button" id="locate" class="btn btn-sm">📍 Use my current location</button>
+        <span id="locate-status" class="faint"></span>
+      </p>
+      <button type="submit" class="btn btn-primary btn-block">Save address</button>
+    </form>
+  </div>
+
+  <script>
+    // Fills in latitude and longitude from the browser's location (the browser asks for permission first).
+    document.getElementById('locate').addEventListener('click', () => {
+      const status = document.getElementById('locate-status');
+      if (!navigator.geolocation) { status.textContent = 'Your browser cannot share its location.'; return; }
+      status.textContent = 'Finding you…';
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          document.getElementById('id_lat').value = position.coords.latitude.toFixed(6);
+          document.getElementById('id_lng').value = position.coords.longitude.toFixed(6);
+          status.textContent = 'Location added.';
+        },
+        () => { status.textContent = 'Could not get your location. Please type it in.'; }
+      );
+    });
+  </script>
 {% endblock %}

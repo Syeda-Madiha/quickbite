@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>Hello, {{ user.name }}</h1>
+      <p class="muted">Here's how your restaurants are doing today.</p>
+    </div>
+    <div class="row">
+      <a class="btn" href="{% url 'orders:list' %}">All orders</a>
+      <a class="btn btn-primary" href="{% url 'restaurants:mine' %}">Menus &amp; staff</a>
+    </div>
+  </div>
+
+  <div class="grid grid-3" style="margin-bottom: 20px">
+    <div class="stat stat-accent"><div class="stat-label">Waiting for you</div><div class="stat-value">{{ waiting_count }}</div><div class="stat-hint">New orders to accept or reject</div></div>
+    <div class="stat"><div class="stat-label">In progress</div><div class="stat-value">{{ active_count }}</div></div>
+    <div class="stat"><div class="stat-label">Orders today</div><div class="stat-value">{{ orders_today }}</div></div>
+  </div>
+
+  <div class="card" style="margin-bottom: 20px">
+    <div class="card-header"><h2>Orders in progress</h2></div>
+    {% if active_orders %}
+      <div class="table-flush">{% include 'includes/order_rows.html' with orders=active_orders %}</div>
+    {% else %}
+      <div class="empty"><div class="empty-icon">✅</div><p>No orders in progress right now.</p></div>
+    {% endif %}
+  </div>
+
+  <h2>Your restaurants</h2>
+  <div class="grid grid-3">
+    {% for restaurant in restaurants %}
+      <a class="card card-tight restaurant-card" href="{% url 'restaurants:mine' %}#restaurant-{{ restaurant.pk }}">
+        <span class="logo">{{ restaurant.name|first|upper }}</span>
+        <span>
+          <span class="list-item-title">{{ restaurant.name }}</span>
+          {% if restaurant.status != 'active' %}<span class="badge">Inactive</span>{% endif %}<br>
+          <span class="faint">{{ restaurant.branch_count }} branch{{ restaurant.branch_count|pluralize:"es" }} · {{ restaurant.staff_count }} staff</span>
+        </span>
+      </a>
+    {% empty %}
+      <div class="card empty">You don't own a restaurant yet.</div>
+    {% endfor %}
+  </div>
+{% endblock %}

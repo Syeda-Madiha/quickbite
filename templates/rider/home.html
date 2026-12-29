@@ -1,6 +1,66 @@
 {% extends 'base.html' %}
+
 {% block content %}
-<h1>Hello, {{ user.name }}</h1>
-<p>Vehicle: {{ user.rider.get_vehicle_type_display }}</p>
-<p>Verification: {{ user.rider.get_verification_status_display }}</p>
+  <div class="page-header">
+    <div>
+      <h1>Hello, {{ user.name }}</h1>
+      {% if rider %}<p class="muted">{{ rider.get_vehicle_type_display }} · licence {{ rider.license_no }}</p>{% endif %}
+    </div>
+    {% if rider and is_verified %}
+      {# Going online/offline changes data, so it's a POST form, not a link. #}
+      <form method="post" action="{% url 'accounts:rider_online' %}" class="row">
+        {% csrf_token %}
+        {% if rider.is_online %}
+          <span class="badge badge-online">● Online</span>
+          <input type="hidden" name="online" value="0">
+          <button class="btn">Go offline</button>
+        {% else %}
+          <span class="badge">○ Offline</span>
+          <input type="hidden" name="online" value="1">
+          <button class="btn btn-ok">Go online</button>
+        {% endif %}
+      </form>
+    {% endif %}
+  </div>
+
+  {% if not rider %}
+    <div class="notice notice-bad"><span class="notice-icon">⚠️</span>
+      <div><strong>Your rider profile is missing.</strong> Please contact QuickBite support.</div></div>
+  {% elif rider.verification_status == 'pending' %}
+    <div class="notice" style="margin-bottom: 20px"><span class="notice-icon">⏳</span>
+      <div><strong>We're checking your licence</strong>
+        This usually takes a day. Once you're verified you can go online and start delivering.</div></div>
+  {% elif rider.verification_status == 'rejected' %}
+    <div class="notice notice-bad" style="margin-bottom: 20px"><span class="notice-icon">✋</span>
+      <div><strong>We couldn't verify your licence</strong>
+        Please contact QuickBite support to fix your details.</div></div>
+  {% endif %}
+
+  {% if rider %}
+    <div class="grid grid-3" style="margin-bottom: 20px">
+      <div class="stat stat-accent">
+        <div class="stat-label">Delivered today</div>
+        <div class="stat-value">{{ delivered_today }}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Deliveries in progress</div>
+        <div class="stat-value">{{ active_deliveries|length }}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Delivered in total</div>
+        <div class="stat-value">{{ delivered_total }}</div>
+        <div class="stat-hint">Status: <span class="badge badge-{{ rider.verification_status }}">{{ rider.get_verification_status_display }}</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h2>Your deliveries</h2><a href="{% url 'orders:list' %}">All deliveries →</a></div>
+      {% if active_deliveries %}
+        <div class="table-flush">{% include 'includes/order_rows.html' with orders=active_deliveries %}</div>
+      {% else %}
+        <div class="empty"><div class="empty-icon">🛵</div>
+          <p>{% if rider.is_online %}You're online. New deliveries will show up here.{% else %}No deliveries right now.{% endif %}</p></div>
+      {% endif %}
+    </div>
+  {% endif %}
 {% endblock %}

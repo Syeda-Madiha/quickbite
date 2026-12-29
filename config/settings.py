@@ -154,6 +154,8 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                # main_role and is_customer, for the header menu in base.html
+                'accounts.context_processors.navigation',
             ],
         },
     },
@@ -196,6 +198,18 @@ else:
         }
     }
 
+# Search: restaurant search uses Elasticsearch (restaurants/search.py).
+# The local cluster is shared with other projects, so every QuickBite index
+# name starts with "quickbite-". If Elasticsearch is down, search falls back
+# to the database, so the site keeps working.
+ELASTICSEARCH_URL = env.str('ELASTICSEARCH_URL', default='http://localhost:9200')
+# The name pages search. It's an alias that points at the real index, so a
+# rebuild can fill a new index and switch over without any downtime.
+SEARCH_INDEX = 'quickbite-test-restaurants' if TESTING else 'quickbite-restaurants'
+# Tests don't talk to Elasticsearch unless a test turns this on itself
+# (see restaurants/test_search.py), so the test suite runs without it.
+SEARCH_ENABLED = env.bool('SEARCH_ENABLED', default=not TESTING)
+
 # Where the map libraries live. The addresses table has a `geography` column, which needs them.
 GDAL_LIBRARY_PATH = env.str('GDAL_LIBRARY_PATH', default=None)
 GEOS_LIBRARY_PATH = env.str('GEOS_LIBRARY_PATH', default=None)
@@ -236,6 +250,8 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+# Project-wide CSS and images live in static/ (each app can also have its own static/ folder).
+STATICFILES_DIRS = [BASE_DIR / 'static']
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

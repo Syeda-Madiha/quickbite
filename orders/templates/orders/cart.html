@@ -1,31 +1,56 @@
 {% extends 'base.html' %}
 {% block title %}Your cart · QuickBite{% endblock %}
+{% block container_class %}container-medium{% endblock %}
+
 {% block content %}
-<h1>Your cart</h1>
-{% if lines %}
-  <p>From <a href="{% url 'restaurants:menu' branch.pk %}">{{ branch.restaurant.name }}</a>, {{ branch.address }}</p>
-  <table>
-    <thead><tr><th>Dish</th><th>Price</th><th>Quantity</th><th>Total</th></tr></thead>
-    <tbody>
-      {% for line in lines %}
-        <tr>
-          <td>{{ line.item.name }}</td>
-          <td>Rs {{ line.item.price }}</td>
-          <td>
-            <form method="post" action="{% url 'cart:update' line.item.pk %}">
-              {% csrf_token %}
-              <input type="number" name="quantity" value="{{ line.quantity }}" min="0" max="{{ max_quantity }}">
-              <button>Update</button>
-            </form>
-          </td>
-          <td>Rs {{ line.total }}</td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  <p><strong>Subtotal: Rs {{ subtotal }}</strong></p>
-  <form method="post" action="{% url 'cart:clear' %}">{% csrf_token %}<button>Empty cart</button></form>
-{% else %}
-  <p>Your cart is empty. <a href="{% url 'restaurants:list' %}">Browse restaurants</a></p>
-{% endif %}
+  <div class="page-header"><h1>Your cart</h1></div>
+
+  {% if lines %}
+    <div class="card" style="margin-bottom: 16px">
+      <div class="card-header">
+        <div>
+          <h2>{{ branch.restaurant.name }}</h2>
+          <span class="faint">{{ branch.address }}</span>
+        </div>
+        <a class="btn btn-sm" href="{% url 'restaurants:menu' branch.pk %}">+ Add more</a>
+      </div>
+
+      <ul class="list">
+        {% for line in lines %}
+          <li class="list-item">
+            <div class="list-item-main">
+              <div class="list-item-title">{{ line.item.name }}</div>
+              <div class="faint">Rs {{ line.item.price }} each</div>
+            </div>
+            <div class="row" style="flex-wrap: nowrap">
+              {# Set the quantity to 0 to remove the dish. #}
+              <form method="post" action="{% url 'cart:update' line.item.pk %}" class="qty">
+                {% csrf_token %}
+                <input type="number" name="quantity" value="{{ line.quantity }}" min="0" max="{{ max_quantity }}" aria-label="Quantity of {{ line.item.name }}">
+                <button class="btn btn-sm btn-ghost">Update</button>
+              </form>
+              <span class="price" style="min-width: 90px; text-align: right">Rs {{ line.total }}</span>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="summary-row summary-total"><span>Subtotal</span><span>Rs {{ subtotal }}</span></div>
+      <p class="faint">Delivery fee and tax are added at checkout.</p>
+      <div class="row-between">
+        <form method="post" action="{% url 'cart:clear' %}" class="inline" onsubmit="return confirm('Empty your cart?');">
+          {% csrf_token %}<button class="btn btn-danger">Empty cart</button>
+        </form>
+        <button class="btn btn-primary" disabled title="Checkout is the next step">Checkout (coming soon)</button>
+      </div>
+    </div>
+  {% else %}
+    <div class="card empty">
+      <div class="empty-icon">🛒</div>
+      <p>Your cart is empty.</p>
+      <a class="btn btn-primary" href="{% url 'restaurants:list' %}">Browse restaurants</a>
+    </div>
+  {% endif %}
 {% endblock %}

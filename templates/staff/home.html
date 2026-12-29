@@ -1,4 +1,30 @@
 {% extends 'base.html' %}
+
 {% block content %}
-<h1>Hello, {{ user.name }}</h1>
+  <div class="page-header">
+    <div>
+      <h1>Hello, {{ user.name }}</h1>
+      <p class="muted">
+        {% for branch in branches %}{{ branch.restaurant.name }}, {{ branch.address }}{% if not forloop.last %} · {% endif %}
+        {% empty %}You aren't linked to a branch yet. Ask your restaurant's owner to add you.{% endfor %}
+      </p>
+    </div>
+    <a class="btn" href="{% url 'orders:list' %}">All orders</a>
+  </div>
+
+  <div class="grid grid-4" style="margin-bottom: 20px">
+    <div class="stat stat-accent"><div class="stat-label">New</div><div class="stat-value">{{ counts.placed }}</div><div class="stat-hint">Waiting for accept</div></div>
+    <div class="stat"><div class="stat-label">Preparing</div><div class="stat-value">{{ counts.accepted }}</div></div>
+    <div class="stat"><div class="stat-label">Rider assigned</div><div class="stat-value">{{ counts.assigned }}</div></div>
+    <div class="stat"><div class="stat-label">On the way</div><div class="stat-value">{{ counts.picked_up }}</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2>Orders to handle</h2></div>
+    {% if active_orders %}
+      <div class="table-flush">{% include 'includes/order_rows.html' with orders=active_orders %}</div>
+    {% else %}
+      <div class="empty"><div class="empty-icon">✅</div><p>All caught up. New orders will show here.</p></div>
+    {% endif %}
+  </div>
 {% endblock %}

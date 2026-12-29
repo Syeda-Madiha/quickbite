@@ -1,21 +1,46 @@
 {% extends 'base.html' %}
-{% block title %}My addresses{% endblock %}
+{% block title %}My addresses · QuickBite{% endblock %}
+{% block container_class %}container-medium{% endblock %}
+
 {% block content %}
-<h1>My addresses</h1>
-<a href="{% url 'accounts:address_add' %}">Add an address</a>
-<ul>
-  {% for address in addresses %}
-    <li>
-      <strong>{{ address.label|default:"Address" }}</strong>: {{ address.line1 }}, {{ address.city }}
-      {% if address.is_default %}
-        (default)
-      {% else %}
-        <form method="post" action="{% url 'accounts:address_default' address.pk %}">{% csrf_token %}<button>Make default</button></form>
-      {% endif %}
-      <form method="post" action="{% url 'accounts:address_delete' address.pk %}">{% csrf_token %}<button>Delete</button></form>
-    </li>
-  {% empty %}
-    <li>You have no saved addresses yet.</li>
-  {% endfor %}
-</ul>
+  <div class="page-header">
+    <div><h1>My addresses</h1><p class="muted">Your default address is used for new orders.</p></div>
+    <a class="btn btn-primary" href="{% url 'accounts:address_add' %}">+ Add an address</a>
+  </div>
+
+  {% if addresses %}
+    <div class="card">
+      <ul class="list">
+        {% for address in addresses %}
+          <li class="list-item">
+            <div class="list-item-main">
+              <div class="list-item-title">
+                {{ address.label|default:"Address" }}
+                {% if address.is_default %}<span class="badge badge-default">Default</span>{% endif %}
+              </div>
+              <div class="muted">{{ address.line1 }}, {{ address.city }}</div>
+            </div>
+            <div class="row">
+              {% if not address.is_default %}
+                <form method="post" action="{% url 'accounts:address_default' address.pk %}" class="inline">
+                  {% csrf_token %}<button class="btn btn-sm">Make default</button>
+                </form>
+              {% endif %}
+              <a class="btn btn-sm btn-ghost" href="{% url 'accounts:address_edit' address.pk %}">Edit</a>
+              <form method="post" action="{% url 'accounts:address_delete' address.pk %}" class="inline"
+                    onsubmit="return confirm('Delete this address?');">
+                {% csrf_token %}<button class="btn btn-sm btn-danger">Delete</button>
+              </form>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% else %}
+    <div class="card empty">
+      <div class="empty-icon">📍</div>
+      <p>You have no saved addresses yet.</p>
+      <a class="btn btn-primary" href="{% url 'accounts:address_add' %}">Add your first address</a>
+    </div>
+  {% endif %}
 {% endblock %}

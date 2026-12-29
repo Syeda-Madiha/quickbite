@@ -2,14 +2,45 @@
 
 {% block content %}
   {% if user.is_authenticated %}
-    <h1>Hi {{ user.name }}, what are you craving today?</h1>
-    <p>Restaurants and ordering are coming soon.</p>
+    {# A logged-in account with no role yet (rare: e.g. made in the admin without one). #}
+    <div class="page-header"><h1>Hi {{ user.name }}, what are you craving today?</h1></div>
+    <div class="card empty">
+      <div class="empty-icon">🍽️</div>
+      <p>Your account isn't set up for ordering yet. Please contact QuickBite support.</p>
+      <a class="btn" href="{% url 'restaurants:list' %}">Browse restaurants</a>
+    </div>
   {% else %}
-    <h1>Welcome to QuickBite</h1>
-    <p>Food from your favourite restaurants, delivered fast.</p>
-    <p>
-      <a href="{% url 'accounts:signup' %}">Create an account</a>
-      or <a href="{% url 'accounts:login' %}">log in</a> to start ordering.
-    </p>
+    <section class="hero">
+      <h1>Hungry? We've got you.</h1>
+      <p>Food from your favourite restaurants, delivered fast to your door.</p>
+      <div class="row" style="margin-top: 20px">
+        <a class="btn btn-light" href="{% url 'accounts:signup' %}">Create an account</a>
+        <a class="btn btn-outline" href="{% url 'restaurants:list' %}">Browse restaurants</a>
+      </div>
+      <p class="faint" style="color: rgba(255,255,255,.85); margin-top: 14px">
+        Already have an account? <a href="{% url 'accounts:login' %}" style="color: #fff; text-decoration: underline">Log in</a>
+      </p>
+    </section>
+
+    <div class="grid grid-3">
+      <div class="card">
+        <div class="feature-icon">🍛</div>
+        <h3>Order food</h3>
+        <p class="muted">Browse menus from restaurants near you and track your order to the door.</p>
+        <a href="{% url 'accounts:signup' %}">Sign up as a customer →</a>
+      </div>
+      <div class="card">
+        <div class="feature-icon">🛵</div>
+        <h3>Ride with us</h3>
+        <p class="muted">Deliver orders on your own schedule. Sign up, get verified and go online.</p>
+        <a href="{% url 'accounts:rider_signup' %}">Sign up as a rider →</a>
+      </div>
+      <div class="card">
+        <div class="feature-icon">🏪</div>
+        <h3>Restaurant partners</h3>
+        <p class="muted">Restaurants are onboarded by our team. Owners then add their own staff accounts.</p>
+        <a href="{% url 'accounts:login' %}">Partner log in →</a>
+      </div>
+    </div>
   {% endif %}
 {% endblock %}

@@ -3,58 +3,82 @@
 {% block title %}Order #{{ order.pk }} · QuickBite{% endblock %}
 
 {% block content %}
-  <p><a href="{% url 'orders:list' %}">&larr; All orders</a></p>
+  <a class="back-link" href="{% url 'orders:list' %}">← All orders</a>
 
-  <h1>Order #{{ order.pk }}</h1>
+  <div class="page-header">
+    <div>
+      <h1>Order #{{ order.pk }} <span class="badge badge-{{ order.status }}" style="vertical-align: middle">{{ order.get_status_display }}</span></h1>
+      <p class="muted">{{ order.branch.restaurant.name }} ({{ order.branch.address }}) · placed {{ order.placed_at|date:"j M Y, H:i" }}</p>
+    </div>
 
-  <p>
-    <strong>{{ order.get_status_display }}</strong>
-    · {{ order.branch.restaurant.name }} ({{ order.branch.address }})
-    · placed {{ order.placed_at|date:"j M Y, H:i" }}
-  </p>
-  <p>Customer: {{ order.customer.name }}</p>
-  <p>Deliver to: {{ order.delivery_address.line1 }}, {{ order.delivery_address.city }}</p>
-  <p>Rider: {% if order.rider %}{{ order.rider.user.name }}{% else %}not assigned yet{% endif %}</p>
+    {# Only the steps this user may take now (orders/workflow.py). Each button is its own small POST form. #}
+    {% if status_buttons %}
+      <div class="row">
+        {% for status, label in status_buttons %}
+          <form method="post" action="{% url 'orders:change_status' order.pk %}" class="inline"
+                {% if status == 'rejected' or status == 'cancelled' %}onsubmit="return confirm('{{ label }}? This can\'t be undone.');"{% endif %}>
+            {% csrf_token %}
+            <input type="hidden" name="status" value="{{ status }}">
+            <button type="submit" class="btn {% if status == 'rejected' or status == 'cancelled' %}btn-danger{% elif status == 'accepted' or status == 'delivered' %}btn-ok{% else %}btn-primary{% endif %}">{{ label }}</button>
+          </form>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
 
-  {# Only the steps this user may take now (orders/workflow.py). Each button is its own small POST form. #}
-  {% if status_buttons %}
-    <p>
-      {% for status, label in status_buttons %}
-        <form method="post" action="{% url 'orders:change_status' order.pk %}" style="display: inline">
-          {% csrf_token %}
-          <input type="hidden" name="status" value="{{ status }}">
-          <button type="submit">{{ label }}</button>
-        </form>
-      {% endfor %}
-    </p>
-  {% endif %}
+  <div class="grid grid-2">
+    <div class="stack">
+      <div class="card">
+        <h2>Items</h2>
+        <table class="table-flush">
+          <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th></tr></thead>
+          <tbody>
+            {% for item in order.items.all %}
+              <tr>
+                <td>{{ item.item_name }}</td>
+                <td class="num">{{ item.quantity }}</td>
+                <td class="num nowrap">Rs {{ item.unit_price }}</td>
+                <td class="num nowrap">Rs {{ item.line_total }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="muted">No items.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
 
-  <h2>Items</h2>
-  <table>
-    <thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Line total</th></tr></thead>
-    <tbody>
-      {% for item in order.items.all %}
-        <tr>
-          <td>{{ item.item_name }}</td>
-          <td>{{ item.quantity }}</td>
-          <td>Rs {{ item.unit_price }}</td>
-          <td>Rs {{ item.line_total }}</td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+      <div class="card">
+        <h2>Payment</h2>
+        <ul class="list">
+          <li class="list-item"><span class="muted">Subtotal</span><span>Rs {{ order.subtotal }}</span></li>
+          <li class="list-item"><span class="muted">Delivery</span><span>Rs {{ order.delivery_fee }}</span></li>
+          <li class="list-item"><span class="muted">Tax</span><span>Rs {{ order.tax }}</span></li>
+          <li class="list-item"><strong>Total</strong><strong>Rs {{ order.total }}</strong></li>
+        </ul>
+        <p class="faint" style="margin: 8px 0 0">{{ order.get_payment_method_display }} · {{ order.get_payment_status_display }}</p>
+      </div>
+    </div>
 
-  <p>
-    Subtotal Rs {{ order.subtotal }} · Delivery Rs {{ order.delivery_fee }} · Tax Rs {{ order.tax }}
-    · <strong>Total Rs {{ order.total }}</strong> ({{ order.get_payment_method_display }}, {{ order.get_payment_status_display }})
-  </p>
+    <div class="stack">
+      <div class="card">
+        <h2>Delivery</h2>
+        <ul class="list">
+          <li class="list-item"><span class="muted">Customer</span><span>{{ order.customer.name }}</span></li>
+          <li class="list-item"><span class="muted">Deliver to</span><span>{{ order.delivery_address.line1 }}{% if order.delivery_address.city %}, {{ order.delivery_address.city }}{% endif %}</span></li>
+          <li class="list-item"><span class="muted">Rider</span><span>{% if order.rider %}{{ order.rider.user.name }}{% else %}Not assigned yet{% endif %}</span></li>
+        </ul>
+      </div>
 
-  <h2>History</h2>
-  <ul>
-    {% for change in order.status_history.all %}
-      <li>{{ change.changed_at|date:"j M, H:i" }}: {{ change.get_status_display }}{% if change.changed_by %} by {{ change.changed_by.name }}{% endif %}</li>
-    {% empty %}
-      <li>No changes yet.</li>
-    {% endfor %}
-  </ul>
+      <div class="card">
+        <h2>History</h2>
+        <ul class="timeline">
+          {% for change in order.status_history.all %}
+            <li><strong>{{ change.get_status_display }}</strong> <span class="faint">{{ change.changed_at|date:"j M, H:i" }}{% if change.changed_by %} · by {{ change.changed_by.name }}{% endif %}</span></li>
+          {% empty %}
+            <li><strong>Placed</strong> <span class="faint">{{ order.placed_at|date:"j M, H:i" }}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
 {% endblock %}

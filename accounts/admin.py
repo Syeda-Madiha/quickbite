@@ -45,7 +45,22 @@ class AddressAdmin(admin.ModelAdmin):
 @admin.register(Rider)
 class RiderAdmin(admin.ModelAdmin):
     list_display = ('user', 'vehicle_type', 'verification_status', 'is_online')
-    list_filter = ('verification_status', 'is_online')
+    list_filter = ('verification_status', 'is_online', 'vehicle_type')
     list_select_related = ('user',)
     raw_id_fields = ('user',)
+    search_fields = ('user__name', 'user__phone', 'license_no')
+    actions = ('verify', 'reject')
+
+    # New riders sign up as "pending". An admin checks their licence, then
+    # picks them in the list and runs one of these actions.
+    @admin.action(description='Verify the selected riders')
+    def verify(self, request, queryset):
+        count = queryset.update(verification_status=Rider.VerificationStatus.VERIFIED)
+        self.message_user(request, f'Verified {count} rider(s). They can go online now.')
+
+    @admin.action(description='Reject the selected riders')
+    def reject(self, request, queryset):
+        # A rejected rider can't stay online.
+        count = queryset.update(verification_status=Rider.VerificationStatus.REJECTED, is_online=False)
+        self.message_user(request, f'Rejected {count} rider(s).')
 

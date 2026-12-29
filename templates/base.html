@@ -1,46 +1,92 @@
-<!DOCTYPE html>
+{% load static %}<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}QuickBite{% endblock %}</title>
+  {# One stylesheet for the whole site: static/css/quickbite.css #}
+  <link rel="stylesheet" href="{% static 'css/quickbite.css' %}">
 </head>
 <body>
-  <header>
-    <a href="{% url 'home' %}">QuickBite</a>
-    <a href="{% url 'restaurants:list' %}">Restaurants</a>
-    <a href="{% url 'cart:detail' %}">Cart</a>
+  {# request.resolver_match tells us which page this is, to highlight its menu link. #}
+  {% with page=request.resolver_match.view_name %}
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="{% url 'home' %}"><span class="brand-mark">Q</span>QuickBite</a>
 
-    {# `user` is available in every template (the auth context processor adds it). #}
-    {% if user.is_authenticated %}
-      {# `perms` is in every template too. Links show only to roles that may open the page. #}
-      {% if perms.orders.view_order %}<a href="{% url 'orders:list' %}">Orders</a>{% endif %}
-      {% if perms.restaurants.change_restaurant %}<a href="{% url 'restaurants:mine' %}">My restaurants</a>{% endif %}
-      <span>Hi, {{ user.name }}</span>
-      {# Logout must be a POST, so it's a small form with a button, not a link. #}
-      <form method="post" action="{% url 'accounts:logout' %}" style="display: inline">
-        {% csrf_token %}
-        <button type="submit">Log out</button>
-      </form>
-    {% else %}
-      <a href="{% url 'accounts:login' %}">Log in</a>
-      <a href="{% url 'accounts:signup' %}">Sign up</a>
-    {% endif %}
+      <nav class="nav" aria-label="Main">
+        {% if user.is_authenticated %}
+          <a href="{% url 'home' %}" class="{% if page == 'home' %}active{% endif %}">Home</a>
+          {% if is_customer or not main_role %}
+            <a href="{% url 'restaurants:list' %}" class="{% if page == 'restaurants:list' or page == 'restaurants:menu' %}active{% endif %}">Restaurants</a>
+          {% endif %}
+          {# `perms` is in every template. Links show only to roles that may open the page. #}
+          {% if perms.orders.view_order %}
+            <a href="{% url 'orders:list' %}" class="{% if page == 'orders:list' or page == 'orders:detail' %}active{% endif %}">
+              {% if main_role == 'Customer' %}My orders{% elif main_role == 'Rider' %}Deliveries{% else %}Orders{% endif %}
+            </a>
+          {% endif %}
+          {% if is_customer %}
+            <a href="{% url 'accounts:addresses' %}" class="{% if 'address' in page %}active{% endif %}">Addresses</a>
+          {% endif %}
+          {% if perms.restaurants.change_restaurant %}
+            <a href="{% url 'restaurants:mine' %}" class="{% if page == 'restaurants:mine' or 'menu_item' in page or 'staff' in page %}active{% endif %}">My restaurants</a>
+          {% endif %}
+          {% if user.is_staff %}<a href="{% url 'admin:index' %}">Admin panel</a>{% endif %}
+        {% else %}
+          <a href="{% url 'restaurants:list' %}" class="{% if page == 'restaurants:list' or page == 'restaurants:menu' %}active{% endif %}">Restaurants</a>
+          <a href="{% url 'accounts:rider_signup' %}" class="{% if page == 'accounts:rider_signup' %}active{% endif %}">Ride with us</a>
+        {% endif %}
+      </nav>
+
+      <div class="user-menu">
+        {# The cart lives in the session, so visitors can fill one before they log in. #}
+        {% if is_customer or not user.is_authenticated %}
+          <a href="{% url 'cart:detail' %}" class="cart-link{% if page == 'cart:detail' %} active{% endif %}" aria-label="Cart, {{ cart_count }} item{{ cart_count|pluralize }}">
+            🛒 Cart{% if cart_count %} <span class="cart-count">{{ cart_count }}</span>{% endif %}
+          </a>
+        {% endif %}
+        {% if user.is_authenticated %}
+          <span class="avatar" aria-hidden="true">{{ user.name|first|upper }}</span>
+          <span>
+            <span class="user-name">{{ user.name }}</span>
+            {% if main_role %}<br><span class="role-chip">{{ main_role }}</span>{% endif %}
+          </span>
+          {# Logout must be a POST, so it's a small form with a button, not a link. #}
+          <form method="post" action="{% url 'accounts:logout' %}" class="inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-ghost btn-sm">Log out</button>
+          </form>
+        {% else %}
+          <a href="{% url 'accounts:login' %}" class="btn btn-ghost btn-sm">Log in</a>
+          <a href="{% url 'accounts:signup' %}" class="btn btn-primary btn-sm">Sign up</a>
+        {% endif %}
+      </div>
+    </div>
   </header>
-
-  {# One-time messages from Django's messages framework, e.g. "Welcome to QuickBite!". #}
-  {# Each one shows once, then it's gone. #}
-  {% if messages %}
-    <ul class="messages">
-      {% for message in messages %}
-        <li class="{{ message.tags }}">{{ message }}</li>
-      {% endfor %}
-    </ul>
-  {% endif %}
+  {% endwith %}
 
   <main>
-    {# Each page fills this slot with its own content. #}
-    {% block content %}{% endblock %}
+    <div class="container {% block container_class %}{% endblock %}">
+      {# One-time messages from Django's messages framework, e.g. "Welcome to QuickBite!". #}
+      {% if messages %}
+        <ul class="messages">
+          {% for message in messages %}
+            <li class="{{ message.tags }}">{{ message }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+
+      {# Each page fills this slot with its own content. #}
+      {% block content %}{% endblock %}
+    </div>
   </main>
+
+  <footer class="site-footer">
+    <div class="container row-between">
+      <span>QuickBite · a learning project</span>
+      <span>Built with Django</span>
+    </div>
+  </footer>
 </body>
 </html>

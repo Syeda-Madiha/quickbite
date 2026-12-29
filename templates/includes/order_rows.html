@@ -1,0 +1,25 @@
+{# A table of orders. Pass `orders`; `hide_customer` hides the customer column. #}
+<table>
+  <thead>
+    <tr>
+      <th>Order</th>
+      <th>Restaurant</th>
+      {% if not hide_customer %}<th>Customer</th>{% endif %}
+      <th>Status</th>
+      <th class="num">Total</th>
+      <th>Placed</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for order in orders %}
+      <tr>
+        <td><a href="{% url 'orders:detail' order.pk %}"><strong>#{{ order.pk }}</strong></a></td>
+        <td>{{ order.branch.restaurant.name }}<br><span class="faint">{{ order.branch.address }}</span></td>
+        {% if not hide_customer %}<td>{{ order.customer.name }}</td>{% endif %}
+        <td><span class="badge badge-{{ order.status }}">{{ order.get_status_display }}</span></td>
+        <td class="num nowrap">Rs {{ order.total }}</td>
+        <td class="nowrap faint">{{ order.placed_at|date:"j M, H:i" }}</td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
