@@ -98,6 +98,13 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 DATABASES = {'default': env.db()}
 
+# `manage.py test` builds a fresh test database and turns on PostGIS in it, which
+# only a PostgreSQL superuser may do. If the app's database user isn't one, make a
+# template database once (as a superuser) that already has PostGIS, and name it in
+# .env as TEST_DB_TEMPLATE. Django then copies that template, so there's nothing to
+# turn on. Left unset, Django uses PostgreSQL's normal template.
+DATABASES['default']['TEST'] = {'TEMPLATE': env.str('TEST_DB_TEMPLATE', default=None)}
+
 # Where the map libraries live. The addresses table has a `geography` column, which needs them.
 GDAL_LIBRARY_PATH = env.str('GDAL_LIBRARY_PATH', default=None)
 GEOS_LIBRARY_PATH = env.str('GEOS_LIBRARY_PATH', default=None)
