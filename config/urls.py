@@ -34,4 +34,5 @@ urlpatterns = [
     # Log in / log out links on the browsable API pages.
     path('api-auth/', include('rest_framework.urls')),
     path('', HomeView.as_view(), name='home'),
+    path('cart/', include('orders.cart_urls')),
 ]

@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Your cart · QuickBite{% endblock %}
+{% block content %}
+<h1>Your cart</h1>
+{% if lines %}
+  <p>From <a href="{% url 'restaurants:menu' branch.pk %}">{{ branch.restaurant.name }}</a>, {{ branch.address }}</p>
+  <table>
+    <thead><tr><th>Dish</th><th>Price</th><th>Quantity</th><th>Total</th></tr></thead>
+    <tbody>
+      {% for line in lines %}
+        <tr>
+          <td>{{ line.item.name }}</td>
+          <td>Rs {{ line.item.price }}</td>
+          <td>
+            <form method="post" action="{% url 'cart:update' line.item.pk %}">
+              {% csrf_token %}
+              <input type="number" name="quantity" value="{{ line.quantity }}" min="0" max="{{ max_quantity }}">
+              <button>Update</button>
+            </form>
+          </td>
+          <td>Rs {{ line.total }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p><strong>Subtotal: Rs {{ subtotal }}</strong></p>
+  <form method="post" action="{% url 'cart:clear' %}">{% csrf_token %}<button>Empty cart</button></form>
+{% else %}
+  <p>Your cart is empty. <a href="{% url 'restaurants:list' %}">Browse restaurants</a></p>
+{% endif %}
+{% endblock %}

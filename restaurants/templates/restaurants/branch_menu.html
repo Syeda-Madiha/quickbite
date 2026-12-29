@@ -13,7 +13,10 @@
     <li>
       <strong>{{ item.name }}</strong>: Rs {{ item.price }}
       {% if item.description %}<br>{{ item.description }}{% endif %}
+      {% if branch.is_open %}
+      <form method="post" action="{% url 'cart:add' item.pk %}">{% csrf_token %}<button>Add to cart</button></form>
     </li>
+{% endif %}
   {% empty %}
     <li>No dishes on the menu yet.</li>
   {% endfor %}

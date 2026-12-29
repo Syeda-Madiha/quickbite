@@ -3,6 +3,12 @@ from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMix
 from django.shortcuts import get_object_or_404, redirect
 from django.views import View
 from django.views.generic import DetailView, ListView
+from django.views.generic.base import TemplateView
+
+from restaurants.models import MenuItem
+
+from .cart import MAX_QUANTITY, Cart, CartError
+from .forms import QuantityForm
 
 from core.ownership import only_allowed
 
@@ -76,3 +82,43 @@ class OrderStatusView(LoginRequiredMixin, View):
         else:
             messages.success(request, f'Order #{order.pk} is now {order.get_status_display().lower()}.')
         return redirect('orders:detail', pk=order.pk)
+
+class CartView(TemplateView):
+    template_name = 'orders/cart.html'
+
+    def get_context_data(self, **kwargs):
+        cart = Cart(self.request)
+        lines = cart.lines
+        return super().get_context_data(
+            branch=cart.branch, lines=lines, subtotal=sum(line['total'] for line in lines),
+            max_quantity=MAX_QUANTITY, **kwargs
+        )
+
+
+class CartAddView(View):
+    def post(self, request, item_id):
+        items = MenuItem.objects.filter(is_available=True, deleted_at__isnull=True, branch__restaurant__status='active')
+        item = get_object_or_404(items.select_related('branch'), pk=item_id)
+        try:
+            Cart(request).add(item)
+        except CartError as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(request, f'Added {item.name} to your cart.')
+        return redirect('restaurants:menu', pk=item.branch_id)
+
+
+class CartUpdateView(View):
+    def post(self, request, item_id):
+        form = QuantityForm(request.POST)
+        if form.is_valid():
+            Cart(request).set_quantity(item_id, form.cleaned_data['quantity'])
+        else:
+            messages.error(request, f'Choose a quantity from 0 to {MAX_QUANTITY}.')
+        return redirect('cart:detail')
+
+
+class CartClearView(View):
+    def post(self, request):
+        Cart(request).clear()
+        return redirect('cart:detail')
