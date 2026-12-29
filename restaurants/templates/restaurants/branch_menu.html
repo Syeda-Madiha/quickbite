@@ -1,24 +1,44 @@
 {% extends 'base.html' %}
 {% block title %}{{ branch.restaurant.name }} · QuickBite{% endblock %}
-{% block content %}
-<p><a href="{% url 'restaurants:list' %}">&larr; All restaurants</a></p>
-<h1>{{ branch.restaurant.name }}</h1>
-<p>
-  {{ branch.address }} · {{ branch.opens_at|time:"g:i A" }} to {{ branch.closes_at|time:"g:i A" }}
-  {% if not branch.is_open %}<strong>(closed now)</strong>{% endif %}
-</p>
 
-<ul>
-  {% for item in menu_items %}
-    <li>
-      <strong>{{ item.name }}</strong>: Rs {{ item.price }}
-      {% if item.description %}<br>{{ item.description }}{% endif %}
-      {% if branch.is_open %}
-      <form method="post" action="{% url 'cart:add' item.pk %}">{% csrf_token %}<button>Add to cart</button></form>
-    </li>
-{% endif %}
-  {% empty %}
-    <li>No dishes on the menu yet.</li>
-  {% endfor %}
-</ul>
+{% block content %}
+  <a class="back-link" href="{% url 'restaurants:list' %}">← All restaurants</a>
+
+  <div class="card restaurant-card" style="margin-bottom: 20px">
+    <span class="logo logo-lg">{{ branch.restaurant.name|first|upper }}</span>
+    <div style="flex: 1">
+      <h1 style="margin: 0">{{ branch.restaurant.name }}</h1>
+      <p class="muted" style="margin: 0">{{ branch.address }}</p>
+      <p class="faint" style="margin: 0">{{ branch.opens_at|time:"g:i A" }} to {{ branch.closes_at|time:"g:i A" }} · delivers within {{ branch.delivery_radius }} m</p>
+    </div>
+    {% if branch.is_open %}<span class="badge badge-online">Open now</span>{% else %}<span class="badge badge-cancelled">Closed now</span>{% endif %}
+  </div>
+
+  {% if not branch.is_open %}
+    <div class="notice" style="margin-bottom: 20px"><span class="notice-icon">🌙</span>
+      <div><strong>This restaurant is closed right now</strong> You can look at the menu and order when it opens.</div></div>
+  {% endif %}
+
+  <div class="card">
+    <h2>Menu</h2>
+    {% for item in menu_items %}
+      <div class="menu-item">
+        <div>
+          <div class="menu-item-name">{{ item.name }}</div>
+          {% if item.description %}<div class="muted">{{ item.description }}</div>{% endif %}
+          <div class="faint">Ready in about {{ item.prep_minutes }} min</div>
+        </div>
+        <div class="row" style="flex-wrap: nowrap">
+          <span class="price">Rs {{ item.price }}</span>
+          {% if branch.is_open %}
+            <form method="post" action="{% url 'cart:add' item.pk %}" class="inline">
+              {% csrf_token %}<button class="btn btn-sm btn-primary">+ Add</button>
+            </form>
+          {% endif %}
+        </div>
+      </div>
+    {% empty %}
+      <p class="muted">No dishes on the menu yet.</p>
+    {% endfor %}
+  </div>
 {% endblock %}

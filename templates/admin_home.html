@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <div class="page-header">
+    <div><h1>Hello, {{ user.name }}</h1><p class="muted">QuickBite at a glance.</p></div>
+    {% if user.is_staff %}<a class="btn btn-primary" href="{% url 'admin:index' %}">Open the admin panel</a>{% endif %}
+  </div>
+
+  <div class="grid grid-4" style="margin-bottom: 20px">
+    <div class="stat stat-accent"><div class="stat-label">Orders in progress</div><div class="stat-value">{{ active_count }}</div></div>
+    <div class="stat"><div class="stat-label">Riders to verify</div><div class="stat-value">{{ pending_riders }}</div>
+      {% if user.is_staff %}<div class="stat-hint"><a href="{% url 'admin:accounts_rider_changelist' %}?verification_status__exact=pending">Review them →</a></div>{% endif %}</div>
+    <div class="stat"><div class="stat-label">Restaurants</div><div class="stat-value">{{ restaurant_count }}</div></div>
+    <div class="stat"><div class="stat-label">Accounts</div><div class="stat-value">{{ user_count }}</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Shortcuts</h2>
+    <div class="row">
+      <a class="btn" href="{% url 'orders:list' %}">All orders</a>
+      <a class="btn" href="{% url 'restaurants:list' %}">Restaurants</a>
+      <a class="btn" href="{% url 'api:docs' %}">API docs</a>
+    </div>
+  </div>
+{% endblock %}

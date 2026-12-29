@@ -1,0 +1,9 @@
+{# One branch as a card that opens its menu. Needs `branch` (with restaurant loaded). #}
+<a class="card card-tight restaurant-card{% if not branch.is_open %} closed{% endif %}" href="{% url 'restaurants:menu' branch.pk %}">
+  <span class="logo">{{ branch.restaurant.name|first|upper }}</span>
+  <span style="min-width: 0">
+    <span class="list-item-title">{{ branch.restaurant.name }}</span>
+    {% if not branch.is_open %}<span class="badge">Closed</span>{% endif %}<br>
+    <span class="faint">{{ branch.address }}</span>
+  </span>
+</a>

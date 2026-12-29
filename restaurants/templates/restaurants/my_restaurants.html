@@ -3,33 +3,76 @@
 {% block title %}My restaurants · QuickBite{% endblock %}
 
 {% block content %}
-  <h1>My restaurants</h1>
+  <div class="page-header">
+    <div><h1>My restaurants</h1><p class="muted">Menus and staff for each of your branches.</p></div>
+  </div>
 
   {% for restaurant in restaurants %}
-    <h2>{{ restaurant.name }}</h2>
+    <section id="restaurant-{{ restaurant.pk }}" style="margin-bottom: 32px">
+      <div class="row" style="margin-bottom: 12px">
+        <span class="logo">{{ restaurant.name|first|upper }}</span>
+        <h2 style="margin: 0">{{ restaurant.name }}</h2>
+        {% if restaurant.status != 'active' %}<span class="badge">Inactive</span>{% endif %}
+      </div>
 
-    {% for branch in restaurant.branches.all %}
-      <h3>{{ branch.address }}</h3>
-      <p><a href="{% url 'restaurants:add_menu_item' branch.pk %}">+ Add a dish</a></p>
+      {% for branch in restaurant.branches.all %}
+        <div class="card" style="margin-bottom: 16px">
+          <div class="card-header">
+            <div>
+              <h3>{{ branch.address }}</h3>
+              <span class="faint">Open {{ branch.opens_at|time:"H:i" }}–{{ branch.closes_at|time:"H:i" }}</span>
+            </div>
+            <a class="btn btn-sm btn-primary" href="{% url 'restaurants:add_menu_item' branch.pk %}">+ Add a dish</a>
+          </div>
 
-      <table>
-        <thead><tr><th>Dish</th><th>Price</th><th>Prep</th><th>Available</th><th></th></tr></thead>
-        <tbody>
-          {% for item in branch.menu_items.all %}
-            <tr>
-              <td>{{ item.name }}</td>
-              <td>Rs {{ item.price }}</td>
-              <td>{{ item.prep_minutes }} min</td>
-              <td>{{ item.is_available|yesno:"Yes,No" }}</td>
-              <td><a href="{% url 'restaurants:edit_menu_item' item.pk %}">Edit</a></td>
-            </tr>
-          {% empty %}
-            <tr><td colspan="5">No dishes yet.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% endfor %}
+          <div class="table-wrap" style="box-shadow: none; margin-bottom: 18px">
+            <table>
+              <thead><tr><th>Dish</th><th class="num">Price</th><th class="num">Prep</th><th>Available</th><th></th></tr></thead>
+              <tbody>
+                {% for item in branch.menu_items.all %}
+                  <tr>
+                    <td><strong>{{ item.name }}</strong></td>
+                    <td class="num nowrap">Rs {{ item.price }}</td>
+                    <td class="num nowrap">{{ item.prep_minutes }} min</td>
+                    <td>{% if item.is_available %}<span class="badge badge-online">Yes</span>{% else %}<span class="badge">No</span>{% endif %}</td>
+                    <td class="num"><a class="btn btn-sm btn-ghost" href="{% url 'restaurants:edit_menu_item' item.pk %}">Edit</a></td>
+                  </tr>
+                {% empty %}
+                  <tr><td colspan="5" class="muted">No dishes yet.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="row-between" style="margin-bottom: 4px">
+            <h3 style="margin: 0">Staff</h3>
+            <a class="btn btn-sm" href="{% url 'restaurants:add_staff' branch.pk %}">+ Add staff</a>
+          </div>
+          <ul class="list">
+            {% for row in branch.staff.all %}
+              <li class="list-item">
+                <div class="row">
+                  <span class="avatar">{{ row.user.name|first|upper }}</span>
+                  <div>
+                    <div class="list-item-title">{{ row.user.name }}{% if row.user_id == restaurant.owner_id %} <span class="badge">Owner</span>{% endif %}</div>
+                    <div class="faint">{{ row.user.phone }}</div>
+                  </div>
+                </div>
+                {% if row.user_id != restaurant.owner_id %}
+                  <form method="post" action="{% url 'restaurants:remove_staff' row.pk %}" class="inline"
+                        onsubmit="return confirm('Remove {{ row.user.name|escapejs }} from this branch?');">
+                    {% csrf_token %}<button class="btn btn-sm btn-danger">Remove</button>
+                  </form>
+                {% endif %}
+              </li>
+            {% empty %}
+              <li class="list-item muted">No staff yet.</li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endfor %}
+    </section>
   {% empty %}
-    <p>You don't own a restaurant yet.</p>
+    <div class="card empty"><div class="empty-icon">🏪</div><p>You don't own a restaurant yet.</p></div>
   {% endfor %}
 {% endblock %}

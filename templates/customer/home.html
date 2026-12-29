@@ -1,6 +1,74 @@
 {% extends 'base.html' %}
+
 {% block content %}
-<h1>Hi {{ user.name }}, what are you craving today?</h1>
-<p>Wallet: Rs {{ user.wallet.balance }}</p>
-<a href="{% url 'accounts:addresses' %}">My addresses</a>
+  <div class="page-header">
+    <div>
+      <h1>Hi {{ user.name }}, what are you craving today?</h1>
+      <p class="muted">
+        {% if default_address %}Delivering to <strong>{{ default_address.label|default:"your address" }}</strong>: {{ default_address.line1 }}, {{ default_address.city }}
+        {% else %}Add a delivery address to get started.{% endif %}
+      </p>
+    </div>
+    <form class="search" action="{% url 'restaurants:list' %}" method="get" role="search">
+      <input type="search" name="q" placeholder="Search restaurants or dishes" aria-label="Search">
+      <button class="btn btn-primary">Search</button>
+    </form>
+  </div>
+
+  <div class="grid grid-3" style="margin-bottom: 20px">
+    <div class="stat stat-accent">
+      <div class="stat-label">Wallet</div>
+      <div class="stat-value">Rs {{ wallet_balance }}</div>
+      <div class="stat-hint">Refunds and credits land here</div>
+    </div>
+    <a class="stat card" href="{% url 'accounts:addresses' %}" style="padding: 16px 18px">
+      <div class="stat-label">Addresses</div>
+      <div class="stat-value">{{ address_count }}</div>
+      <div class="stat-hint">{% if address_count %}Manage your addresses →{% else %}Add your first address →{% endif %}</div>
+    </a>
+    <a class="stat card" href="{% url 'orders:list' %}" style="padding: 16px 18px">
+      <div class="stat-label">Orders on the way</div>
+      <div class="stat-value">{{ active_orders|length }}</div>
+      <div class="stat-hint">See all your orders →</div>
+    </a>
+  </div>
+
+  {% if not default_address %}
+    <div class="notice" style="margin-bottom: 20px">
+      <span class="notice-icon">📍</span>
+      <div>
+        <strong>Where should we deliver?</strong>
+        Save your address once and we'll use it for every order.
+        <div style="margin-top: 8px"><a class="btn btn-sm btn-primary" href="{% url 'accounts:address_add' %}">Add an address</a></div>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if active_orders %}
+    <div class="card" style="margin-bottom: 20px">
+      <div class="card-header"><h2>On the way</h2></div>
+      <div class="table-flush">{% include 'includes/order_rows.html' with orders=active_orders hide_customer=True %}</div>
+    </div>
+  {% endif %}
+
+  <div class="row-between" style="margin-bottom: 12px">
+    <h2 style="margin: 0">{% if default_address %}Restaurants that deliver to you{% else %}Restaurants{% endif %}</h2>
+    <a href="{% url 'restaurants:list' %}">See all →</a>
+  </div>
+  <div class="grid grid-3" style="margin-bottom: 24px">
+    {% for branch in branches %}
+      {% include 'restaurants/includes/branch_card.html' %}
+    {% empty %}
+      <div class="card empty">No restaurant delivers to your address yet.</div>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2>Recent orders</h2><a href="{% url 'orders:list' %}">All orders →</a></div>
+    {% if recent_orders %}
+      <div class="table-flush">{% include 'includes/order_rows.html' with orders=recent_orders hide_customer=True %}</div>
+    {% else %}
+      <div class="empty"><div class="empty-icon">🧾</div><p>You haven't ordered yet. Your past orders will show here.</p></div>
+    {% endif %}
+  </div>
 {% endblock %}

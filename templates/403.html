@@ -3,9 +3,13 @@
 {# Django shows this page by itself whenever a view refuses access (403 Forbidden). #}
 
 {% block title %}Not allowed · QuickBite{% endblock %}
+{% block container_class %}container-medium{% endblock %}
 
 {% block content %}
-  <h1>Sorry, you can't open this page</h1>
-  <p>Your account doesn't have access to it.</p>
-  <p><a href="{% url 'home' %}">Back to the home page</a></p>
+  <div class="card empty">
+    <div class="empty-icon">🔒</div>
+    <h1>Sorry, you can't open this page</h1>
+    <p>Your account doesn't have access to it.</p>
+    <a class="btn btn-primary" href="{% url 'home' %}">Back to the home page</a>
+  </div>
 {% endblock %}
