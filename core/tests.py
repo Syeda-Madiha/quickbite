@@ -11,80 +11,20 @@ The setup builds a tiny world with two restaurants, A and B:
     Order 2: customer Hina,   from branch B, no rider yet
 """
 
-from datetime import date
-from decimal import Decimal
-
-from django.contrib.gis.geos import Point
 from django.test import TestCase
 
-from accounts.models import Address, Rider, Role, User
-from orders.models import Order, OrderItem
-from payments.models import Payout
-from restaurants.models import Branch, MenuItem, Restaurant, RestaurantStaff
+from accounts.models import User
+from orders.models import Order
+from restaurants.models import MenuItem
 
 from .ownership import only_allowed
-
-PASSWORD = 'Test-pass-2026!'
-
-
-def make_user(phone, name, user_type, role_name=None):
-    user = User.objects.create_user(phone, PASSWORD, name=name, user_type=user_type)
-    if role_name:
-        user.groups.add(Role.objects.get(name=role_name))
-    return user
-
-
-def fresh(user):
-    """The same user loaded again. Django remembers permissions on the user object
-    after the first check, so each test starts from a fresh copy."""
-    return User.objects.get(pk=user.pk)
+from .testing import build_world, fresh
 
 
 class OwnershipTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        cls.superuser = User.objects.create_superuser('+923000000000', PASSWORD, name='Super')
-        cls.admin = make_user('+923000000009', 'Admin', 'admin', Role.ADMIN)
-        cls.amna = make_user('+923000000001', 'Amna', 'staff', Role.RESTAURANT_OWNER)
-        cls.bilal = make_user('+923000000002', 'Bilal', 'staff', Role.RESTAURANT_OWNER)
-        cls.sara = make_user('+923000000003', 'Sara', 'staff', Role.RESTAURANT_STAFF)
-        cls.kamran = make_user('+923000000004', 'Kamran', 'customer', Role.CUSTOMER)
-        cls.hina = make_user('+923000000005', 'Hina', 'customer', Role.CUSTOMER)
-        cls.rizwan = make_user('+923000000006', 'Rizwan', 'rider', Role.RIDER)
-        cls.other_rider = make_user('+923000000007', 'Other Rider', 'rider', Role.RIDER)
-        cls.no_role = make_user('+923000000008', 'No Role', 'customer')
-
-        cls.rizwan_rider = Rider.objects.create(user=cls.rizwan, vehicle_type='bike', license_no='LHR-1')
-        Rider.objects.create(user=cls.other_rider, vehicle_type='bike', license_no='LHR-2')
-
-        cls.restaurant_a = Restaurant.objects.create(name='A', onboarded_by=cls.superuser, owner=cls.amna)
-        cls.restaurant_b = Restaurant.objects.create(name='B', onboarded_by=cls.superuser, owner=cls.bilal)
-        branch_fields = dict(location=Point(74.35, 31.52, srid=4326), delivery_radius=5000,
-                             opens_at='10:00', closes_at='23:00')
-        cls.branch_a = Branch.objects.create(restaurant=cls.restaurant_a, address='Gulberg', **branch_fields)
-        cls.branch_b = Branch.objects.create(restaurant=cls.restaurant_b, address='DHA', **branch_fields)
-        cls.staff_row_sara = RestaurantStaff.objects.create(user=cls.sara, branch=cls.branch_a)
-        RestaurantStaff.objects.create(user=cls.amna, branch=cls.branch_a)
-        cls.staff_row_bilal = RestaurantStaff.objects.create(user=cls.bilal, branch=cls.branch_b)
-
-        cls.item_a = MenuItem.objects.create(branch=cls.branch_a, name='Biryani A', price=Decimal('500'))
-        cls.item_b = MenuItem.objects.create(branch=cls.branch_b, name='Burger B', price=Decimal('700'))
-
-        money = {field: Decimal('100') for field in [
-            'subtotal', 'delivery_fee', 'tax', 'total', 'rider_earning', 'commission_amount', 'restaurant_earning']}
-        cls.order_1 = Order.objects.create(customer=cls.kamran, branch=cls.branch_a, rider=cls.rizwan_rider,
-                                           payment_method='cash', delivery_address={'line1': 'x'}, **money)
-        cls.order_2 = Order.objects.create(customer=cls.hina, branch=cls.branch_b,
-                                           payment_method='cash', delivery_address={'line1': 'y'}, **money)
-        cls.order_1_item = OrderItem.objects.create(order=cls.order_1, menu_item=cls.item_a, item_name='Biryani A',
-                                                    unit_price=Decimal('500'), line_total=Decimal('500'))
-
-        cls.kamran_address = Address.objects.create(user=cls.kamran, line1='House 1', city='Lahore',
-                                                    lat=Decimal('31.5'), lng=Decimal('74.3'))
-        payout_fields = dict(period_start=date(2026, 12, 1), period_end=date(2026, 12, 7),
-                             earned_amount=Decimal('1000'), net_amount=Decimal('1000'))
-        cls.payout_a = Payout.objects.create(restaurant=cls.restaurant_a, **payout_fields)
-        cls.payout_rizwan = Payout.objects.create(rider=cls.rizwan_rider, **payout_fields)
+        build_world(cls)
 
     # ---------- restaurants and menus ----------
 

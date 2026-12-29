@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+
+{% block title %}Orders · QuickBite{% endblock %}
+
+{% block content %}
+  <h1>Orders</h1>
+
+  {% if orders %}
+    <table>
+      <thead>
+        <tr>
+          <th>Order</th>
+          <th>Restaurant</th>
+          <th>Customer</th>
+          <th>Status</th>
+          <th>Total</th>
+          <th>Placed</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for order in orders %}
+          <tr>
+            <td><a href="{% url 'orders:detail' order.pk %}">#{{ order.pk }}</a></td>
+            <td>{{ order.branch.restaurant.name }}</td>
+            <td>{{ order.customer.name }}</td>
+            <td>{{ order.get_status_display }}</td>
+            <td>Rs {{ order.total }}</td>
+            <td>{{ order.placed_at|date:"j M Y, H:i" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    {# ListView with paginate_by gives us page_obj: which page we're on, and is there a next one. #}
+    {% if is_paginated %}
+      <p>
+        {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">&larr; Newer</a>{% endif %}
+        Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+        {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">Older &rarr;</a>{% endif %}
+      </p>
+    {% endif %}
+  {% else %}
+    <p>No orders yet.</p>
+  {% endif %}
+{% endblock %}

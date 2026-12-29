@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+
+{% block title %}My restaurants · QuickBite{% endblock %}
+
+{% block content %}
+  <h1>My restaurants</h1>
+
+  {% for restaurant in restaurants %}
+    <h2>{{ restaurant.name }}</h2>
+
+    {% for branch in restaurant.branches.all %}
+      <h3>{{ branch.address }}</h3>
+      <p><a href="{% url 'restaurants:add_menu_item' branch.pk %}">+ Add a dish</a></p>
+
+      <table>
+        <thead><tr><th>Dish</th><th>Price</th><th>Prep</th><th>Available</th><th></th></tr></thead>
+        <tbody>
+          {% for item in branch.menu_items.all %}
+            <tr>
+              <td>{{ item.name }}</td>
+              <td>Rs {{ item.price }}</td>
+              <td>{{ item.prep_minutes }} min</td>
+              <td>{{ item.is_available|yesno:"Yes,No" }}</td>
+              <td><a href="{% url 'restaurants:edit_menu_item' item.pk %}">Edit</a></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5">No dishes yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endfor %}
+  {% empty %}
+    <p>You don't own a restaurant yet.</p>
+  {% endfor %}
+{% endblock %}

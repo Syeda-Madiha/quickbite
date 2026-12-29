@@ -27,4 +27,6 @@ urlpatterns = [
     # Every URL in accounts/urls.py starts with /accounts/
     # e.g. 'login/' there becomes /accounts/login/
     path('accounts/', include('accounts.urls')),
+    path('orders/', include('orders.urls')),
+    path('restaurants/', include('restaurants.urls')),
 ]

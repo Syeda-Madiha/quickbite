@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+
+{% block title %}Order #{{ order.pk }} · QuickBite{% endblock %}
+
+{% block content %}
+  <p><a href="{% url 'orders:list' %}">&larr; All orders</a></p>
+
+  <h1>Order #{{ order.pk }}</h1>
+
+  <p>
+    <strong>{{ order.get_status_display }}</strong>
+    · {{ order.branch.restaurant.name }} ({{ order.branch.address }})
+    · placed {{ order.placed_at|date:"j M Y, H:i" }}
+  </p>
+  <p>Customer: {{ order.customer.name }}</p>
+  <p>Deliver to: {{ order.delivery_address.line1 }}, {{ order.delivery_address.city }}</p>
+  <p>Rider: {% if order.rider %}{{ order.rider.user.name }}{% else %}not assigned yet{% endif %}</p>
+
+  <h2>Items</h2>
+  <table>
+    <thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Line total</th></tr></thead>
+    <tbody>
+      {% for item in order.items.all %}
+        <tr>
+          <td>{{ item.item_name }}</td>
+          <td>{{ item.quantity }}</td>
+          <td>Rs {{ item.unit_price }}</td>
+          <td>Rs {{ item.line_total }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <p>
+    Subtotal Rs {{ order.subtotal }} · Delivery Rs {{ order.delivery_fee }} · Tax Rs {{ order.tax }}
+    · <strong>Total Rs {{ order.total }}</strong> ({{ order.get_payment_method_display }}, {{ order.get_payment_status_display }})
+  </p>
+
+  <h2>History</h2>
+  <ul>
+    {% for change in order.status_history.all %}
+      <li>{{ change.changed_at|date:"j M, H:i" }}: {{ change.get_status_display }}{% if change.changed_by %} by {{ change.changed_by.name }}{% endif %}</li>
+    {% empty %}
+      <li>No changes yet.</li>
+    {% endfor %}
+  </ul>
+{% endblock %}

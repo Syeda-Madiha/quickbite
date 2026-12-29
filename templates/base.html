@@ -11,6 +11,9 @@
 
     {# `user` is available in every template (the auth context processor adds it). #}
     {% if user.is_authenticated %}
+      {# `perms` is in every template too. Links show only to roles that may open the page. #}
+      {% if perms.orders.view_order %}<a href="{% url 'orders:list' %}">Orders</a>{% endif %}
+      {% if perms.restaurants.change_restaurant %}<a href="{% url 'restaurants:mine' %}">My restaurants</a>{% endif %}
       <span>Hi, {{ user.name }}</span>
       {# Logout must be a POST, so it's a small form with a button, not a link. #}
       <form method="post" action="{% url 'accounts:logout' %}" style="display: inline">

@@ -1,3 +1,48 @@
-from django.shortcuts import render
+from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
+from django.views.generic import DetailView, ListView
 
-# Create your views here.
+from core.ownership import only_allowed
+
+from .models import Order
+
+# How these pages are protected, in order:
+#   1. LoginRequiredMixin:       not logged in            -> sent to the login page
+#   2. PermissionRequiredMixin:  role can't view orders   -> 403 Forbidden
+#   3. get_queryset + only_allowed: not YOUR order        -> 404 Not Found
+#
+# Why 404 and not 403 for someone else's order: a 403 would confirm that order
+# 12345 exists. A 404 tells a curious user nothing, as if the order wasn't there.
+
+
+class OrderListView(LoginRequiredMixin, PermissionRequiredMixin, ListView):
+    """One "Orders" page for every role. Each person sees the orders they're connected to:
+    customers their own, owners and staff their branches', riders their deliveries."""
+
+    permission_required = 'orders.view_order'
+    template_name = 'orders/order_list.html'
+    context_object_name = 'orders'
+    paginate_by = 20  # an admin can see 225,000 orders, so show 20 per page
+
+    def get_queryset(self):
+        return (
+            only_allowed(Order.objects.all(), self.request.user)
+            # select_related: fetch the customer and restaurant in the same query,
+            # instead of one extra query per row in the table.
+            .select_related('customer', 'branch__restaurant')
+            .order_by('-placed_at')
+        )
+
+
+class OrderDetailView(LoginRequiredMixin, PermissionRequiredMixin, DetailView):
+    permission_required = 'orders.view_order'
+    template_name = 'orders/order_detail.html'
+    context_object_name = 'order'
+
+    def get_queryset(self):
+        # DetailView looks up the order by pk INSIDE this queryset. An order that
+        # isn't the user's isn't in it, so Django answers 404 by itself.
+        return (
+            only_allowed(Order.objects.all(), self.request.user)
+            .select_related('customer', 'branch__restaurant', 'rider__user')
+            .prefetch_related('items', 'status_history__changed_by')
+        )
