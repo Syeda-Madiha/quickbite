@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import sys
 from datetime import timedelta
 from pathlib import Path
 
@@ -91,6 +92,18 @@ REST_FRAMEWORK = {
     # Lists come 20 at a time: {"count", "next", "previous", "results"}.
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
+    # Rate limits: how many requests one caller may send. The counters live in the
+    # cache (Redis), so all server processes share them. Over the limit -> 429.
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',  # visitors, counted per IP address
+        'rest_framework.throttling.UserRateThrottle',  # logged-in users, counted per user
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '100/minute',
+        'user': '1000/minute',
+        # POST /api/token/: slows down anyone guessing passwords (per IP address).
+        'login': '5/minute',
+    },
     # drf-spectacular reads the views and serializers to describe every endpoint.
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
 }
@@ -160,6 +173,28 @@ DATABASES = {'default': env.db()}
 # .env as TEST_DB_TEMPLATE. Django then copies that template, so there's nothing to
 # turn on. Left unset, Django uses PostgreSQL's normal template.
 DATABASES['default']['TEST'] = {'TEMPLATE': env.str('TEST_DB_TEMPLATE', default=None)}
+
+# Are we running the tests? (python manage.py test)
+TESTING = len(sys.argv) > 1 and sys.argv[1] == 'test'
+
+# The cache: fast storage for answers we can reuse, e.g. a branch's menu.
+# Redis keeps it in memory, so reading it is much faster than asking PostgreSQL.
+# Also used by the API's rate limits (REST_FRAMEWORK below).
+if TESTING:
+    # Tests use a cache in the test process's own memory: nothing touches the
+    # real Redis, and every test starts with an empty cache.
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+else:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            # Database 2 of the local Redis: 0 and 1 are used by another project.
+            'LOCATION': env.str('REDIS_URL', default='redis://localhost:6379/2'),
+            # Every key starts with "quickbite:", so it's clear whose keys they are.
+            'KEY_PREFIX': 'quickbite',
+            'TIMEOUT': 600,  # default: forget a cached answer after 10 minutes
+        }
+    }
 
 # Where the map libraries live. The addresses table has a `geography` column, which needs them.
 GDAL_LIBRARY_PATH = env.str('GDAL_LIBRARY_PATH', default=None)

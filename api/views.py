@@ -16,8 +16,11 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import SAFE_METHODS, AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+from rest_framework_simplejwt.views import TokenObtainPairView
 
+from core import cache
 from core.ownership import only_allowed, roles_of
 from orders import workflow
 from orders.models import Order
@@ -34,6 +37,26 @@ from .serializers import (
 )
 
 
+def cached_response(name, key_parts, make_response):
+    """Answer from the cache if possible, else make the answer and cache it.
+
+    Only successful answers (200) are cached. An error, such as 404 for a page
+    that doesn't exist, is returned as it is and made fresh every time.
+    """
+    made = {}
+
+    def make_data():
+        made['response'] = make_response()
+        return made['response'].data if made['response'].status_code == 200 else None
+
+    data, was_cached = cache.cached_answer(name, key_parts, make_data)
+    if data is None:
+        return made['response']  # the error answer, not cached
+    response = Response(data)
+    response['X-Cache'] = 'HIT' if was_cached else 'MISS'
+    return response
+
+
 class RestaurantViewSet(viewsets.ReadOnlyModelViewSet):
     """GET /api/restaurants/ and /api/restaurants/<id>/: open restaurants and their branches. Public."""
 
@@ -44,6 +67,18 @@ class RestaurantViewSet(viewsets.ReadOnlyModelViewSet):
         .prefetch_related('branches')
         .order_by('id')
     )
+
+    # Cached in Redis: everyone sees the same restaurants, so one answer serves all.
+    # The X-Cache header says whether it came from the cache (HIT) or the database (MISS).
+    def list(self, request, *args, **kwargs):
+        page = request.query_params.get('page', '1')
+        # The host is part of the key because the answer's "next" link contains it.
+        return cached_response(cache.RESTAURANTS, ['list', request.get_host(), page],
+                               lambda: super(RestaurantViewSet, self).list(request, *args, **kwargs))
+
+    def retrieve(self, request, *args, **kwargs):
+        return cached_response(cache.RESTAURANTS, ['detail', kwargs['pk']],
+                               lambda: super(RestaurantViewSet, self).retrieve(request, *args, **kwargs))
 
 
 class MenuItemViewSet(viewsets.ModelViewSet):
@@ -73,6 +108,16 @@ class MenuItemViewSet(viewsets.ModelViewSet):
         # Changing: only the user's own dishes. Anyone else's -> 404.
         action_name = 'delete' if self.request.method == 'DELETE' else 'change'
         return only_allowed(live, self.request.user, action_name)
+
+    def list(self, request, *args, **kwargs):
+        branch = request.query_params.get('branch')
+        if branch is None or not branch.isdigit():
+            # All menus at once, or a bad filter (get_queryset answers 400): not cached.
+            return super().list(request, *args, **kwargs)
+        # One branch's menu: cached until a dish of that branch changes.
+        page = request.query_params.get('page', '1')
+        return cached_response(cache.menu(branch), ['list', request.get_host(), page],
+                               lambda: super(MenuItemViewSet, self).list(request, *args, **kwargs))
 
     def perform_destroy(self, menu_item):
         # Soft delete: hide the dish but keep the row, because old orders point to it.
@@ -134,3 +179,14 @@ class MeView(APIView):
             'user_type': user.user_type,
             'roles': sorted(roles_of(user)),
         }).data)
+
+
+class LoginView(TokenObtainPairView):
+    """POST /api/token/: phone + password -> JWT tokens.
+
+    simplejwt's own view, with a stricter rate limit: 5 tries a minute from one
+    IP address (the 'login' rate in settings), so passwords can't be guessed fast.
+    """
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'login'

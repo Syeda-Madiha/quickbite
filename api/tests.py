@@ -8,6 +8,7 @@ restaurant B (branch B, "Burger B"), Sara is staff at branch A. Order 1 is
 Kamran's, from branch A, with rider Rizwan. Order 2 is Hina's, from branch B.
 """
 
+from django.core.cache import cache
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
@@ -20,6 +21,11 @@ class ApiTestCase(APITestCase):
     @classmethod
     def setUpTestData(cls):
         build_world(cls)
+
+    def setUp(self):
+        # Start every test with an empty cache: no cached answers, and no rate-limit
+        # counts left over from earlier tests.
+        cache.clear()
 
     def login(self, user):
         self.client.force_authenticate(user)
@@ -55,6 +61,7 @@ class RestaurantApiTests(ApiTestCase):
 
 class MenuItemApiTests(ApiTestCase):
     def setUp(self):
+        super().setUp()
         self.list_url = reverse('api:menuitem-list')
         self.item_a_url = reverse('api:menuitem-detail', args=[self.item_a.pk])
         self.item_b_url = reverse('api:menuitem-detail', args=[self.item_b.pk])
@@ -133,6 +140,7 @@ class MenuItemApiTests(ApiTestCase):
 
 class OrderApiTests(ApiTestCase):
     def setUp(self):
+        super().setUp()
         self.list_url = reverse('api:order-list')
         self.order_1_url = reverse('api:order-detail', args=[self.order_1.pk])
         self.status_url = reverse('api:order-change-status', args=[self.order_1.pk])

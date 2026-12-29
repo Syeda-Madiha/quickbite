@@ -5,3 +5,4 @@ djangorestframework-simplejwt==5.5.1
 drf-spectacular==0.28.0
 Faker==40.83.0
 psycopg[binary]==3.3.11
+redis==6.4.0
