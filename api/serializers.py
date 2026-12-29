@@ -27,10 +27,11 @@ class BranchSerializer(serializers.ModelSerializer):
             'is_accepting_orders', 'opens_at', 'closes_at',
         ]
 
-    def get_latitude(self, branch):
+    # The '-> float' type hints tell the docs page these are numbers.
+    def get_latitude(self, branch) -> float:
         return branch.location.y
 
-    def get_longitude(self, branch):
+    def get_longitude(self, branch) -> float:
         return branch.location.x
 
 
@@ -111,8 +112,18 @@ class OrderDetailSerializer(OrderListSerializer):
             'delivered_at', 'items', 'history', 'allowed_next_statuses',
         ]
 
-    def get_allowed_next_statuses(self, order):
+    def get_allowed_next_statuses(self, order) -> list[str]:
         return next_statuses(self.context['request'].user, order)
+
+
+class MeSerializer(serializers.Serializer):
+    """The answer of GET /api/me/."""
+
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+    phone = serializers.CharField()
+    user_type = serializers.CharField()
+    roles = serializers.ListField(child=serializers.CharField())
 
 
 class OrderStatusInputSerializer(serializers.Serializer):

@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+from datetime import timedelta
 from pathlib import Path
 
 import environ
@@ -44,6 +45,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'django.contrib.gis',
     'rest_framework',  # Django REST Framework: the JSON API under /api/
+    'drf_spectacular',  # writes the API's OpenAPI description, for the docs page /api/docs/
     'accounts',
     'restaurants',
     'orders',
@@ -73,9 +75,13 @@ LOGOUT_REDIRECT_URL = 'home'    # after logout -> go here
 
 # Django REST Framework (the API under /api/).
 REST_FRAMEWORK = {
-    # Who is calling? For now the same login session as the pages, so the
-    # browsable API works in the browser. JWT tokens come in a later step.
+    # Who is calling? DRF tries each way in turn:
+    # 1. a JWT token in the header "Authorization: Bearer <token>" (apps, Postman, curl)
+    # 2. the login session cookie, so the browsable API works in the browser.
+    # Because JWT is first, a request with neither gets 401 (not logged in),
+    # and a logged-in user whose role isn't allowed gets 403.
     'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
         'rest_framework.authentication.SessionAuthentication',
     ],
     # Safe default: every endpoint needs a logged-in user unless it says otherwise.
@@ -85,6 +91,30 @@ REST_FRAMEWORK = {
     # Lists come 20 at a time: {"count", "next", "previous", "results"}.
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
+    # drf-spectacular reads the views and serializers to describe every endpoint.
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+# JWT login (djangorestframework-simplejwt): POST /api/token/ with phone + password.
+SIMPLE_JWT = {
+    # The access token goes with every request. It is short-lived, so a stolen one
+    # stops working soon.
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=15),
+    # The refresh token only gets new access tokens (POST /api/token/refresh/),
+    # so the app doesn't ask for the password again every 15 minutes.
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    # Signed with SECRET_KEY (the default). Keep the secret key secret: anyone who
+    # has it can make tokens for any user.
+}
+
+# The API docs page (drf-spectacular).
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'QuickBite API',
+    'DESCRIPTION': 'Restaurants, menus and orders. Log in with POST /api/token/, then '
+                   'press Authorize and paste the access token.',
+    'VERSION': '1.0.0',
+    # Don't list the schema endpoint itself on the docs page.
+    'SERVE_INCLUDE_SCHEMA': False,
 }
 
 MIDDLEWARE = [

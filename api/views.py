@@ -10,6 +10,7 @@ Protection is the same as on the pages:
 """
 
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -25,6 +26,7 @@ from restaurants.models import MenuItem, Restaurant
 from .permissions import PublicReadRoleWrite, RolePermission
 from .serializers import (
     MenuItemSerializer,
+    MeSerializer,
     OrderDetailSerializer,
     OrderListSerializer,
     OrderStatusInputSerializer,
@@ -103,6 +105,8 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
 
     # permission_classes here: anyone logged in may ask; orders/workflow.py decides
     # who may take which step (a customer has no change_order, but may cancel).
+    # extend_schema tells the docs page what goes in and what comes back.
+    @extend_schema(request=OrderStatusInputSerializer, responses=OrderDetailSerializer)
     @action(detail=True, methods=['post'], url_path='status', permission_classes=[IsAuthenticated])
     def change_status(self, request, pk=None):
         order = self.get_object()  # someone else's order -> 404
@@ -120,12 +124,13 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
 class MeView(APIView):
     """GET /api/me/: who is logged in. A frontend calls this first, to know what to show."""
 
+    @extend_schema(responses=MeSerializer)
     def get(self, request):
         user = request.user
-        return Response({
+        return Response(MeSerializer({
             'id': user.pk,
             'name': user.name,
             'phone': str(user.phone),
             'user_type': user.user_type,
             'roles': sorted(roles_of(user)),
-        })
+        }).data)

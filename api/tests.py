@@ -11,7 +11,7 @@ Kamran's, from branch A, with rider Rizwan. Order 2 is Hina's, from branch B.
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
-from core.testing import build_world
+from core.testing import PASSWORD, build_world
 from orders.models import Order
 from restaurants.models import MenuItem, Restaurant
 
@@ -117,7 +117,8 @@ class MenuItemApiTests(ApiTestCase):
                 self.assertEqual(self.client.patch(self.item_a_url, {'price': '1.00'}).status_code, 403)
 
     def test_visitor_cannot_change_menus(self):
-        self.assertEqual(self.client.patch(self.item_a_url, {'price': '1.00'}).status_code, 403)
+        # 401 = not logged in (403 is for a logged-in user whose role isn't allowed).
+        self.assertEqual(self.client.patch(self.item_a_url, {'price': '1.00'}).status_code, 401)
 
     def test_delete_hides_the_dish_but_keeps_the_row(self):
         self.login(self.amna)
@@ -151,7 +152,7 @@ class OrderApiTests(ApiTestCase):
         self.assertCountEqual(self.order_ids(self.admin), [self.order_1.pk, self.order_2.pk])
 
     def test_visitor_and_user_without_a_role_are_refused(self):
-        self.assertEqual(self.client.get(self.list_url).status_code, 403)
+        self.assertEqual(self.client.get(self.list_url).status_code, 401)
         self.login(self.no_role)
         self.assertEqual(self.client.get(self.list_url).status_code, 403)
 
@@ -217,4 +218,60 @@ class MeApiTests(ApiTestCase):
         self.assertEqual(response.data['roles'], ['Restaurant owner'])
 
     def test_me_needs_login(self):
-        self.assertEqual(self.client.get(reverse('api:me')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('api:me')).status_code, 401)
+
+
+class JwtLoginTests(ApiTestCase):
+    """Logging in with a JWT token instead of the session cookie."""
+
+    def get_tokens(self, phone, password=PASSWORD):
+        return self.client.post(reverse('api:token'), {'phone': phone, 'password': password})
+
+    def test_phone_and_password_give_an_access_and_a_refresh_token(self):
+        response = self.get_tokens(self.kamran.phone)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('access', response.data)
+        self.assertIn('refresh', response.data)
+
+    def test_wrong_password_gives_no_token(self):
+        response = self.get_tokens(self.kamran.phone, 'wrong-password')
+        self.assertEqual(response.status_code, 401)
+        self.assertNotIn('access', response.data)
+
+    def test_access_token_logs_the_user_in(self):
+        access = self.get_tokens(self.kamran.phone).data['access']
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {access}')
+
+        response = self.client.get(reverse('api:order-list'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([o['id'] for o in response.data['results']], [self.order_1.pk])
+
+    def test_a_fake_token_is_refused(self):
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer not-a-real-token')
+        self.assertEqual(self.client.get(reverse('api:me')).status_code, 401)
+
+    def test_refresh_token_gives_a_new_access_token(self):
+        refresh = self.get_tokens(self.kamran.phone).data['refresh']
+        response = self.client.post(reverse('api:token_refresh'), {'refresh': refresh})
+
+        self.assertEqual(response.status_code, 200)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
+        self.assertEqual(self.client.get(reverse('api:me')).data['name'], self.kamran.name)
+
+    def test_blocked_user_gets_no_token_and_their_old_token_stops_working(self):
+        access = self.get_tokens(self.kamran.phone).data['access']
+        type(self.kamran).objects.filter(pk=self.kamran.pk).update(status='blocked')
+
+        self.assertEqual(self.get_tokens(self.kamran.phone).status_code, 401)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {access}')
+        self.assertEqual(self.client.get(reverse('api:me')).status_code, 401)
+
+
+class ApiDocsTests(ApiTestCase):
+    def test_docs_page_and_schema_are_public(self):
+        self.assertEqual(self.client.get(reverse('api:docs')).status_code, 200)
+        schema = self.client.get(reverse('api:schema'))
+        self.assertEqual(schema.status_code, 200)
+        self.assertIn(b'/api/orders/{id}/status/', schema.content)
