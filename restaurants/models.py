@@ -15,6 +15,14 @@ class Restaurant(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='onboarded_restaurants',
         db_column='onboarded_by',  # the ERD names this column onboarded_by, not onboarded_by_id
     )
+    # The person who owns the restaurant and manages it and all its branches.
+    # Added in Phase 5 (not in the first ERD) so permissions can ask "is this YOUR restaurant?".
+    # One person may own several restaurants (a chain), so this is a ForeignKey, not one-to-one.
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='owned_restaurants',
+        # In the admin's user picker, only restaurant staff accounts are offered.
+        limit_choices_to={'user_type': 'staff'},
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

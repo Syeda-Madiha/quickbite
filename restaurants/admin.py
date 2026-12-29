@@ -6,12 +6,12 @@ from .models import Branch, MenuItem, Restaurant, RestaurantStaff
 
 @admin.register(Restaurant)
 class RestaurantAdmin(admin.ModelAdmin):
-    list_display = ('name', 'status', 'onboarded_by')
+    list_display = ('name', 'owner', 'status', 'onboarded_by')
     list_filter = ('status',)
-    list_select_related = ('onboarded_by',)
+    list_select_related = ('owner', 'onboarded_by')
     # With a lot of users, a dropdown listing all of them makes this form freeze.
     # These fields show an id box with a search button instead.
-    raw_id_fields = ('onboarded_by',)
+    raw_id_fields = ('owner', 'onboarded_by')
 
 
 @admin.register(Branch)

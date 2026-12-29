@@ -143,6 +143,14 @@ class Rider(models.Model):
 
 
 class Role(Group):
+    # The role names, written once so code doesn't repeat the strings.
+    # Migrations 0004_create_roles and 0005_assign_roles create these rows on every database.
+    CUSTOMER = 'Customer'
+    RESTAURANT_OWNER = 'Restaurant owner'  # owns a restaurant (Restaurant.owner)
+    RESTAURANT_STAFF = 'Restaurant staff'  # works at a branch, but doesn't own the restaurant
+    RIDER = 'Rider'
+    ADMIN = 'Admin'
+
     class Meta:
         proxy = True
         verbose_name = 'role'

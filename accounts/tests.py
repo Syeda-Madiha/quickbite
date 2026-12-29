@@ -112,12 +112,12 @@ class SignupTests(TestCase):
         self.assertFalse(user.is_staff)
         self.assertFalse(user.is_superuser)
 
-    def test_signup_reuses_the_existing_customer_role(self):
-        existing_role = Role.objects.create(name='Customer')
+    def test_signup_adds_the_role_made_by_the_migration(self):
+        existing_role = Role.objects.get(name=Role.CUSTOMER)
 
         self.client.post(self.url, self.valid_data)
 
-        self.assertEqual(Role.objects.filter(name='Customer').count(), 1)
+        self.assertEqual(Role.objects.filter(name=Role.CUSTOMER).count(), 1)  # no second copy made
         user = User.objects.get(phone='+923001112233')
         self.assertEqual(user.groups.get().pk, existing_role.pk)
 
@@ -128,6 +128,15 @@ class SignupTests(TestCase):
         response = self.client.get(self.url)
 
         self.assertRedirects(response, reverse('home'))
+
+
+class RoleTests(TestCase):
+    def test_the_five_roles_exist_on_a_new_database(self):
+        # The test database starts empty, so these rows can only come from the migrations.
+        self.assertCountEqual(
+            Role.objects.values_list('name', flat=True),
+            [Role.CUSTOMER, Role.RESTAURANT_OWNER, Role.RESTAURANT_STAFF, Role.RIDER, Role.ADMIN],
+        )
 
 
 class LoginLogoutTests(TestCase):

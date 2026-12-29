@@ -50,8 +50,8 @@ class CustomerSignupForm(BaseUserCreationForm):
             # customer without the Customer role.
             with transaction.atomic():
                 user.save()
-                # get_or_create: a brand-new database (a teammate's, or the test
-                # database) won't have the role yet, so it's created the first time.
-                customer_role, _ = Role.objects.get_or_create(name='Customer')
-                user.groups.add(customer_role)
+                # The role always exists: migration 0004_create_roles makes it.
+                # get() (not get_or_create) fails loudly if someone renamed it in
+                # the admin, instead of quietly making a second "Customer" role.
+                user.groups.add(Role.objects.get(name=Role.CUSTOMER))
         return user

@@ -22,7 +22,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 from faker import Faker
 
-from accounts.models import Address, Rider, User
+from accounts.models import Address, Rider, Role, User
 from orders.models import Order, OrderItem, OrderStatusHistory
 from payments.models import Wallet, WalletTransaction
 from restaurants.models import Branch, MenuItem, Restaurant, RestaurantStaff
@@ -190,8 +190,18 @@ class Command(BaseCommand):
                 self.used_phones.add(phone)
                 return phone
 
-    def make_users(self, count, user_type):
-        """Make the users and return their ids."""
+    # The role each kind of fake user gets. Restaurant owners are the exception:
+    # they're staff users, but make_restaurants gives them the owner role instead.
+    ROLE_FOR = {
+        User.UserType.CUSTOMER: Role.CUSTOMER,
+        User.UserType.RIDER: Role.RIDER,
+        User.UserType.STAFF: Role.RESTAURANT_STAFF,
+    }
+
+    def make_users(self, count, user_type, role_name=None):
+        """Make the users, give each one a role, and return their ids."""
+        role = Role.objects.get(name=role_name or self.ROLE_FOR[user_type])
+        UserRole = User.groups.through  # the hidden table behind user.groups
         ids = []
         for start in range(0, count, BATCH):
             users = []
@@ -206,7 +216,9 @@ class Command(BaseCommand):
                 users.append(User(
                     phone=phone, name=name, email=email, password=self.hashed_password, user_type=user_type,
                 ))
-            ids += [user.pk for user in User.objects.bulk_create(users)]
+            new_ids = [user.pk for user in User.objects.bulk_create(users)]
+            UserRole.objects.bulk_create([UserRole(user_id=user_id, group_id=role.pk) for user_id in new_ids])
+            ids += new_ids
         return ids
 
     def random_place(self, city):
@@ -274,12 +286,14 @@ class Command(BaseCommand):
     def make_restaurants(self, count):
         names = set(Restaurant.objects.values_list('name', flat=True))
         restaurants = []
-        for _ in range(count):
+        # Every restaurant needs an owner, so the owners' accounts are made first.
+        owners = self.make_users(count, User.UserType.STAFF, role_name=Role.RESTAURANT_OWNER)
+        for owner_id in owners:
             name = f'{random.choice(RESTAURANT_FIRST)} {random.choice(RESTAURANT_SECOND)}'
             while name in names:
                 name = f'{random.choice(RESTAURANT_FIRST)} {random.choice(RESTAURANT_SECOND)} {random.randint(2, 9999)}'
             names.add(name)
-            restaurants.append(Restaurant(name=name, onboarded_by=self.admin))
+            restaurants.append(Restaurant(name=name, onboarded_by=self.admin, owner_id=owner_id))
         Restaurant.objects.bulk_create(restaurants, batch_size=BATCH)
 
         branches, cities = [], []
@@ -303,11 +317,19 @@ class Command(BaseCommand):
         self.menus = {}   # {branch id: [(menu item id, name, price, prep minutes), ...]}
 
         staff_links, dishes = [], []
-        staff_users = iter(self.make_users(len(branches) * 2, User.UserType.STAFF))
+        # Each branch has 2 staff. At a restaurant's first branch, one of the two is the
+        # owner, so fewer new staff accounts are needed than 2 per branch.
+        owner_of = {restaurant.pk: restaurant.owner_id for restaurant in restaurants}
+        staff_users = iter(self.make_users(len(branches) * 2 - len(restaurants), User.UserType.STAFF))
+        has_owner_at_a_branch = set()
         for branch, city in zip(branches, cities):
             self.branches_by_city[city].append(branch.pk)
             self.all_branches.append(branch.pk)
-            self.staff[branch.pk] = [next(staff_users), next(staff_users)]
+            if branch.restaurant_id not in has_owner_at_a_branch:
+                has_owner_at_a_branch.add(branch.restaurant_id)
+                self.staff[branch.pk] = [owner_of[branch.restaurant_id], next(staff_users)]
+            else:
+                self.staff[branch.pk] = [next(staff_users), next(staff_users)]
             staff_links += [RestaurantStaff(user_id=user_id, branch_id=branch.pk) for user_id in self.staff[branch.pk]]
             for dish, low, high in random.sample(DISHES, random.randint(6, 10)):
                 dishes.append(MenuItem(
