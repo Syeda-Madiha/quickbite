@@ -8,6 +8,7 @@
 <body>
   <header>
     <a href="{% url 'home' %}">QuickBite</a>
+    <a href="{% url 'restaurants:list' %}">Restaurants</a>
 
     {# `user` is available in every template (the auth context processor adds it). #}
     {% if user.is_authenticated %}

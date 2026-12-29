@@ -1,10 +1,11 @@
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.contrib.messages.views import SuccessMessageMixin
-from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from django.urls import reverse_lazy
 from django.utils.functional import cached_property
-from django.views.generic import CreateView, ListView, UpdateView
+from django.contrib.gis.geos import Point
+from django.db.models import Exists, F, OuterRef, Prefetch, Q
+from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 from core.ownership import only_allowed
 
@@ -77,3 +78,43 @@ class MenuItemUpdateView(LoginRequiredMixin, PermissionRequiredMixin, SuccessMes
 
     def get_context_data(self, **kwargs):
         return super().get_context_data(branch=self.object.branch, **kwargs)
+
+class BranchListView(ListView):
+    template_name = 'restaurants/branch_list.html'
+    context_object_name = 'branches'
+    paginate_by = 20
+
+    @cached_property
+    def address(self):
+        user = self.request.user
+        return user.addresses.filter(is_default=True).first() if user.is_authenticated else None
+
+    def get_queryset(self):
+        branches = Branch.objects.filter(restaurant__status=Restaurant.Status.ACTIVE).select_related('restaurant')
+
+        search = self.request.GET.get('q', '').strip()
+        if search:
+            dishes = MenuItem.objects.filter(
+                branch=OuterRef('pk'), name__icontains=search, is_available=True, deleted_at__isnull=True
+            )
+            branches = branches.filter(Q(restaurant__name__icontains=search) | Exists(dishes))
+
+        if self.address:
+            # Only branches that deliver as far as the customer's default address.
+            home = Point(float(self.address.lng), float(self.address.lat), srid=4326)
+            branches = branches.filter(location__dwithin=(home, F('delivery_radius')))
+
+        return branches.order_by('restaurant__name', 'id')
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(address=self.address, search=self.request.GET.get('q', ''), **kwargs)
+
+
+class BranchMenuView(DetailView):
+    template_name = 'restaurants/branch_menu.html'
+    context_object_name = 'branch'
+    queryset = Branch.objects.filter(restaurant__status=Restaurant.Status.ACTIVE).select_related('restaurant')
+
+    def get_context_data(self, **kwargs):
+        menu_items = self.object.menu_items.filter(deleted_at__isnull=True, is_available=True).order_by('name')
+        return super().get_context_data(menu_items=menu_items, **kwargs)

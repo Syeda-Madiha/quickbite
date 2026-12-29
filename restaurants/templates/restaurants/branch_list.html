@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Restaurants · QuickBite{% endblock %}
+{% block content %}
+<h1>Restaurants</h1>
+
+<form method="get">
+  <input type="search" name="q" value="{{ search }}" placeholder="Restaurant or dish">
+  <button>Search</button>
+</form>
+
+{% if address %}
+  <p>Delivering to {{ address.line1 }}, {{ address.city }} (<a href="{% url 'accounts:addresses' %}">change</a>)</p>
+{% endif %}
+
+<ul>
+  {% for branch in branches %}
+    <li>
+      <a href="{% url 'restaurants:menu' branch.pk %}">{{ branch.restaurant.name }}</a>, {{ branch.address }}
+      {% if not branch.is_open %}(closed){% endif %}
+    </li>
+  {% empty %}
+    <li>No restaurants found.</li>
+  {% endfor %}
+</ul>
+
+{% if page_obj.has_previous %}<a href="?q={{ search|urlencode }}&page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+{% if page_obj.has_next %}<a href="?q={{ search|urlencode }}&page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+{% endblock %}

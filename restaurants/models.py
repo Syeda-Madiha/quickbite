@@ -1,3 +1,5 @@
+from datetime import timezone
+
 from django.conf import settings
 from django.contrib.gis.db import models
 
@@ -55,6 +57,15 @@ class Branch(models.Model):
 
     def __str__(self):
         return f'{self.restaurant.name} ({self.address})'
+
+    @property
+    def is_open(self):
+        now = timezone.localtime().time()
+        if self.opens_at <= self.closes_at:
+            in_hours = self.opens_at <= now < self.closes_at
+        else:  # closes after midnight, e.g. 18:00 to 02:00
+            in_hours = now >= self.opens_at or now < self.closes_at
+        return self.is_accepting_orders and in_hours
 
 
 class RestaurantStaff(models.Model):

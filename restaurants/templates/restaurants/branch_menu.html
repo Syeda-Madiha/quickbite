@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}{{ branch.restaurant.name }} · QuickBite{% endblock %}
+{% block content %}
+<p><a href="{% url 'restaurants:list' %}">&larr; All restaurants</a></p>
+<h1>{{ branch.restaurant.name }}</h1>
+<p>
+  {{ branch.address }} · {{ branch.opens_at|time:"g:i A" }} to {{ branch.closes_at|time:"g:i A" }}
+  {% if not branch.is_open %}<strong>(closed now)</strong>{% endif %}
+</p>
+
+<ul>
+  {% for item in menu_items %}
+    <li>
+      <strong>{{ item.name }}</strong>: Rs {{ item.price }}
+      {% if item.description %}<br>{{ item.description }}{% endif %}
+    </li>
+  {% empty %}
+    <li>No dishes on the menu yet.</li>
+  {% endfor %}
+</ul>
+{% endblock %}
