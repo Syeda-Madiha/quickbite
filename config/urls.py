@@ -16,13 +16,13 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import include, path
-from django.views.generic import TemplateView
+
+from accounts.views import HomeView
 
 urlpatterns = [
     # The home page: templates/home.html. A TemplateView only renders a template,
     # with no extra data; `user` is still available because every template gets it.
     # LOGIN_REDIRECT_URL and LOGOUT_REDIRECT_URL point here by its name, 'home'.
-    path('', TemplateView.as_view(template_name='home.html'), name='home'),
     path('admin/', admin.site.urls),
     # Every URL in accounts/urls.py starts with /accounts/
     # e.g. 'login/' there becomes /accounts/login/
@@ -33,4 +33,5 @@ urlpatterns = [
     path('api/', include('api.urls')),
     # Log in / log out links on the browsable API pages.
     path('api-auth/', include('rest_framework.urls')),
+    path('', HomeView.as_view(), name='home'),
 ]

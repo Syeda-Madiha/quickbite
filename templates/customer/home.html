@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% block content %}
-<h1>Hello, {{ user.name }}</h1>
+<h1>Hi {{ user.name }}, what are you craving today?</h1>
 <p>Wallet: Rs {{ user.wallet.balance }}</p>
+<a href="{% url 'accounts:addresses' %}">My addresses</a>
 {% endblock %}

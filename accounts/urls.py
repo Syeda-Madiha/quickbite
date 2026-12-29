@@ -26,4 +26,9 @@ urlpatterns = [
     # Otherwise any page could log you out with a hidden <img src=".../logout/">.
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
     path('signup/', views.CustomerSignupView.as_view(), name='signup'),
+    path('signup/rider/', views.RiderSignupView.as_view(), name='rider_signup'),
+    path('addresses/', views.AddressListView.as_view(), name='addresses'),
+    path('addresses/add/', views.AddressCreateView.as_view(), name='address_add'),
+    path('addresses/<int:pk>/default/', views.AddressSetDefaultView.as_view(), name='address_default'),
+    path('addresses/<int:pk>/delete/', views.AddressDeleteView.as_view(), name='address_delete'),
 ]

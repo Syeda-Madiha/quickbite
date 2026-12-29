@@ -1,10 +1,22 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>$Title$</title>
-</head>
-<body>
-$END$
-</body>
-</html>
+{% extends 'base.html' %}
+{% block title %}Add an address{% endblock %}
+{% block content %}
+<h1>Add an address</h1>
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button type="button" id="locate">Use my location</button>
+  <button>Save</button>
+</form>
+<script>
+  document.getElementById('locate').addEventListener('click', () => {
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        document.getElementById('id_lat').value = position.coords.latitude.toFixed(6);
+        document.getElementById('id_lng').value = position.coords.longitude.toFixed(6);
+      },
+      () => alert('Could not get your location. Please type it in.')
+    );
+  });
+</script>
+{% endblock %}

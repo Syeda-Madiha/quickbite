@@ -2,7 +2,7 @@
 {% block title %}My addresses{% endblock %}
 {% block content %}
 <h1>My addresses</h1>
-<a href="{% url 'address_add' %}">Add an address</a>
+<a href="{% url 'accounts:address_add' %}">Add an address</a>
 <ul>
   {% for address in addresses %}
     <li>
@@ -10,9 +10,9 @@
       {% if address.is_default %}
         (default)
       {% else %}
-        <form method="post" action="{% url 'address_default' address.pk %}">{% csrf_token %}<button>Make default</button></form>
+        <form method="post" action="{% url 'accounts:address_default' address.pk %}">{% csrf_token %}<button>Make default</button></form>
       {% endif %}
-      <form method="post" action="{% url 'address_delete' address.pk %}">{% csrf_token %}<button>Delete</button></form>
+      <form method="post" action="{% url 'accounts:address_delete' address.pk %}">{% csrf_token %}<button>Delete</button></form>
     </li>
   {% empty %}
     <li>You have no saved addresses yet.</li>

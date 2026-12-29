@@ -10,8 +10,6 @@
 
     {{ form.non_field_errors }}
 
-    {# Django renders each field for us: label, input, help text and errors. #}
-    {# The <div> puts each field on its own line. #}
     {% for field in form %}
       <div>{{ field.as_field_group }}</div>
     {% endfor %}
@@ -20,4 +18,5 @@
   </form>
 
   <p>Already have an account? <a href="{% url 'accounts:login' %}">Log in</a></p>
+  <p><a href="{% url 'accounts:rider_signup' %}">Sign up as a rider</a></p>
 {% endblock %}
