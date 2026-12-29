@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block content %}
+<h1>Hello, {{ user.name }}</h1>
+<p>Vehicle: {{ user.rider.get_vehicle_type_display }}</p>
+<p>Verification: {{ user.rider.get_verification_status_display }}</p>
+{% endblock %}

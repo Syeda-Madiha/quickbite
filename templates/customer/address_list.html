@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}My addresses{% endblock %}
+{% block content %}
+<h1>My addresses</h1>
+<a href="{% url 'address_add' %}">Add an address</a>
+<ul>
+  {% for address in addresses %}
+    <li>
+      <strong>{{ address.label|default:"Address" }}</strong>: {{ address.line1 }}, {{ address.city }}
+      {% if address.is_default %}
+        (default)
+      {% else %}
+        <form method="post" action="{% url 'address_default' address.pk %}">{% csrf_token %}<button>Make default</button></form>
+      {% endif %}
+      <form method="post" action="{% url 'address_delete' address.pk %}">{% csrf_token %}<button>Delete</button></form>
+    </li>
+  {% empty %}
+    <li>You have no saved addresses yet.</li>
+  {% endfor %}
+</ul>
+{% endblock %}
