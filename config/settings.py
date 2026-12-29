@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'django.contrib.gis',
+    'rest_framework',  # Django REST Framework: the JSON API under /api/
     'accounts',
     'restaurants',
     'orders',
@@ -50,6 +51,7 @@ INSTALLED_APPS = [
     'delivery',
     'analytics',
     'core',
+    'api',
 ]
 
 AUTH_USER_MODEL = 'accounts.User'
@@ -68,6 +70,22 @@ AUTHENTICATION_BACKENDS = [
 LOGIN_URL = 'accounts:login'    # not logged in + page needs login -> go here
 LOGIN_REDIRECT_URL = 'home'     # after a successful login -> go here
 LOGOUT_REDIRECT_URL = 'home'    # after logout -> go here
+
+# Django REST Framework (the API under /api/).
+REST_FRAMEWORK = {
+    # Who is calling? For now the same login session as the pages, so the
+    # browsable API works in the browser. JWT tokens come in a later step.
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.SessionAuthentication',
+    ],
+    # Safe default: every endpoint needs a logged-in user unless it says otherwise.
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
+    # Lists come 20 at a time: {"count", "next", "previous", "results"}.
+    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'PAGE_SIZE': 20,
+}
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',

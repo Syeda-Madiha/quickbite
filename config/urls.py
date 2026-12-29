@@ -29,4 +29,8 @@ urlpatterns = [
     path('accounts/', include('accounts.urls')),
     path('orders/', include('orders.urls')),
     path('restaurants/', include('restaurants.urls')),
+    # The JSON API (Django REST Framework).
+    path('api/', include('api.urls')),
+    # Log in / log out links on the browsable API pages.
+    path('api-auth/', include('rest_framework.urls')),
 ]
