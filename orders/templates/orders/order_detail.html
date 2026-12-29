@@ -16,6 +16,19 @@
   <p>Deliver to: {{ order.delivery_address.line1 }}, {{ order.delivery_address.city }}</p>
   <p>Rider: {% if order.rider %}{{ order.rider.user.name }}{% else %}not assigned yet{% endif %}</p>
 
+  {# Only the steps this user may take now (orders/workflow.py). Each button is its own small POST form. #}
+  {% if status_buttons %}
+    <p>
+      {% for status, label in status_buttons %}
+        <form method="post" action="{% url 'orders:change_status' order.pk %}" style="display: inline">
+          {% csrf_token %}
+          <input type="hidden" name="status" value="{{ status }}">
+          <button type="submit">{{ label }}</button>
+        </form>
+      {% endfor %}
+    </p>
+  {% endif %}
+
   <h2>Items</h2>
   <table>
     <thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Line total</th></tr></thead>

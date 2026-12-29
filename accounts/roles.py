@@ -39,6 +39,8 @@ ROLE_PERMISSIONS = {
         'accounts.view_address', 'accounts.add_address', 'accounts.change_address', 'accounts.delete_address',
         # Place orders and follow them. (Not change: a customer can't edit an order's total.)
         'orders.add_order', 'orders.view_order', 'orders.view_orderitem', 'orders.view_orderstatushistory',
+        # Cancel their own order while the restaurant hasn't accepted it (see orders/workflow.py).
+        'orders.cancel_order',
         # See their wallet balance and history.
         'payments.view_wallet', 'payments.view_wallettransaction',
     ],

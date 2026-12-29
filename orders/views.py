@@ -1,9 +1,13 @@
+from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
+from django.shortcuts import get_object_or_404, redirect
+from django.views import View
 from django.views.generic import DetailView, ListView
 
 from core.ownership import only_allowed
 
 from .models import Order
+from .workflow import BUTTON_LABELS, StatusChangeError, change_status, next_statuses
 
 # How these pages are protected, in order:
 #   1. LoginRequiredMixin:       not logged in            -> sent to the login page
@@ -46,3 +50,29 @@ class OrderDetailView(LoginRequiredMixin, PermissionRequiredMixin, DetailView):
             .select_related('customer', 'branch__restaurant', 'rider__user')
             .prefetch_related('items', 'status_history__changed_by')
         )
+
+    def get_context_data(self, **kwargs):
+        # The status buttons this user may press now, as (status, label) pairs.
+        buttons = [(status, BUTTON_LABELS[status]) for status in next_statuses(self.request.user, self.object)]
+        return super().get_context_data(status_buttons=buttons, **kwargs)
+
+
+class OrderStatusView(LoginRequiredMixin, View):
+    """Changes an order's status: POST /orders/<pk>/status/ with status=<new status>.
+
+    Only POST (View sends 405 for anything else), because it changes data.
+    """
+
+    http_method_names = ['post']
+
+    def post(self, request, pk):
+        # Someone else's order -> 404, the same as on the detail page.
+        order = get_object_or_404(only_allowed(Order.objects.all(), request.user), pk=pk)
+        new_status = request.POST.get('status', '')
+        try:
+            order = change_status(order, new_status, request.user)
+        except StatusChangeError as error:
+            messages.error(request, str(error))
+        else:
+            messages.success(request, f'Order #{order.pk} is now {order.get_status_display().lower()}.')
+        return redirect('orders:detail', pk=order.pk)

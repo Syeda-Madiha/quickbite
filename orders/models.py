@@ -68,6 +68,10 @@ class Order(models.Model):
     class Meta:
         db_table = 'orders'
         ordering = ['-placed_at']
+        # A permission of our own, next to Django's add/change/delete/view.
+        # Customers may cancel their order, but must not get change_order
+        # (that would mean editing the total too).
+        permissions = [('cancel_order', 'Can cancel an order')]
         indexes = [
             models.Index(fields=['customer', 'placed_at'], name='orders_customer_placed_idx'),
             models.Index(fields=['branch', 'status'], name='orders_branch_status_idx'),
