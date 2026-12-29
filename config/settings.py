@@ -54,6 +54,14 @@ INSTALLED_APPS = [
 
 AUTH_USER_MODEL = 'accounts.User'
 
+# Who answers "may this user do X?". Django asks each one in turn.
+AUTHENTICATION_BACKENDS = [
+    # Django's own: login with phone + password, and role (model) permissions.
+    'django.contrib.auth.backends.ModelBackend',
+    # Ours: object permissions, e.g. user.has_perm('restaurants.change_menuitem', item).
+    'core.backends.OwnershipBackend',
+]
+
 # Where Django sends people around login and logout.
 # These are URL *names*, not paths, so they keep working if a URL changes.
 # 'accounts:login' is created in step 3 and 'home' in step 7.

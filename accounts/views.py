@@ -34,8 +34,9 @@ class CustomerSignupView(CreateView):
         # and builds the redirect response.
         response = super().form_valid(form)
         # Log the new customer in straight away, so they don't have to type
-        # their phone and password a second time.
-        login(self.request, self.object)
+        # their phone and password a second time. With more than one entry in
+        # AUTHENTICATION_BACKENDS, Django needs to be told which one logged them in.
+        login(self.request, self.object, backend='django.contrib.auth.backends.ModelBackend')
         # A one-time message, shown on the next page (see base.html).
         messages.success(self.request, f'Welcome to QuickBite, {self.object.name}!')
         return response
