@@ -2,18 +2,23 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.shortcuts import get_object_or_404, redirect
 from django.views import View
-from django.views.generic import DetailView, ListView
 from django.views.generic.base import TemplateView
 
 from restaurants.models import MenuItem
 
 from .cart import MAX_QUANTITY, Cart, CartError
-from .forms import QuantityForm
 
 from core.ownership import only_allowed
 
 from .models import Order
 from .workflow import BUTTON_LABELS, StatusChangeError, change_status, next_statuses
+from uuid import uuid4
+
+from django.views.generic import DetailView, FormView, ListView
+
+from accounts.mixins import CustomerRequiredMixin
+from .forms import CheckoutForm, QuantityForm
+from .services import OrderError, calculate_totals, place_order
 
 # How these pages are protected, in order:
 #   1. LoginRequiredMixin:       not logged in            -> sent to the login page
@@ -88,9 +93,9 @@ class CartView(TemplateView):
 
     def get_context_data(self, **kwargs):
         cart = Cart(self.request)
-        lines = cart.lines
+        line_items = cart.line_items
         return super().get_context_data(
-            branch=cart.branch, lines=lines, subtotal=sum(line['total'] for line in lines),
+            branch=cart.branch, line_items=line_items, subtotal=sum(line['total'] for line in line_items),
             max_quantity=MAX_QUANTITY, **kwargs
         )
 
@@ -122,3 +127,42 @@ class CartClearView(View):
     def post(self, request):
         Cart(request).clear()
         return redirect('cart:detail')
+
+class CheckoutView(CustomerRequiredMixin, FormView):
+    form_class = CheckoutForm
+    template_name = 'orders/checkout.html'
+
+    def get(self, request, *args, **kwargs):
+        if not Cart(request).line_items:
+            return redirect('cart:detail')
+        if not request.user.addresses.exists():
+            messages.info(request, 'Add a delivery address first.')
+            return redirect('accounts:address_add')
+        return super().get(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), 'customer': self.request.user}
+
+    def get_initial(self):
+        return {
+            'address': self.request.user.addresses.filter(is_default=True).first(),
+            'payment_method': 'cash',
+            'idempotency_key': uuid4(),
+        }
+
+    def get_context_data(self, **kwargs):
+        cart = Cart(self.request)
+        line_items = cart.line_items
+        return super().get_context_data(branch=cart.branch, line_items=line_items, totals=calculate_totals(line_items), **kwargs)
+
+    def form_valid(self, form):
+        cart = Cart(self.request)
+        data = {**form.cleaned_data, 'idempotency_key': str(form.cleaned_data['idempotency_key'])}
+        try:
+            order = place_order(customer=self.request.user, branch=cart.branch, line_items=cart.line_items, **data)
+        except OrderError as error:
+            form.add_error(None, str(error))
+            return self.form_invalid(form)
+        cart.clear()
+        messages.success(self.request, f'Order #{order.pk} is placed.')
+        return redirect('orders:detail', pk=order.pk)

@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Checkout · QuickBite{% endblock %}
+{% block content %}
+<h1>Checkout</h1>
+{% if branch %}<p>From {{ branch.restaurant.name }}, {{ branch.address }}</p>{% endif %}
+
+<ul>
+  {% for line in line_items %}
+    <li>{{ line.quantity }} × {{ line.item.name }}: Rs {{ line.total }}</li>
+  {% endfor %}
+</ul>
+<p>
+  Subtotal Rs {{ totals.subtotal }} · Delivery Rs {{ totals.delivery_fee }} · Tax Rs {{ totals.tax }}
+  · <strong>Total Rs {{ totals.total }}</strong>
+</p>
+
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <p>Your wallet: Rs {{ user.wallet.balance }}</p>
+  <button>Place order</button>
+</form>
+<p><a href="{% url 'accounts:address_add' %}">Add another address</a></p>
+{% endblock %}

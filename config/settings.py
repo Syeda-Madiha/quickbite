@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 import sys
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import environ
@@ -257,3 +258,8 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
+DELIVERY_FEE = Decimal('150.00')
+TAX_RATE = Decimal('0')
+RIDER_SHARE = Decimal('0.10')
+PLATFORM_SHARE = Decimal('0.20')
+RIDER_SPEED_KMH = 20  # used to estimate the delivery time
