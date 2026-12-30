@@ -16,9 +16,10 @@ from uuid import uuid4
 
 from django.views.generic import DetailView, FormView, ListView
 
-from accounts.mixins import CustomerRequiredMixin
+from accounts.mixins import CustomerRequiredMixin, RiderRequiredMixin
 from .forms import CheckoutForm, QuantityForm
 from .services import OrderError, calculate_totals, place_order
+from .workflow import BUTTON_LABELS, StatusChangeError, change_status, next_statuses, take_order
 
 # How these pages are protected, in order:
 #   1. LoginRequiredMixin:       not logged in            -> sent to the login page
@@ -165,4 +166,15 @@ class CheckoutView(CustomerRequiredMixin, FormView):
             return self.form_invalid(form)
         cart.clear()
         messages.success(self.request, f'Order #{order.pk} is placed.')
+        return redirect('orders:detail', pk=order.pk)
+
+class TakeOrderView(RiderRequiredMixin, View):
+    http_method_names = ['post']
+    def post(self, request, pk):
+        try:
+            order = take_order(pk, request.user)
+        except StatusChangeError as error:
+            messages.error(request, str(error))
+            return redirect('home')
+        messages.success(request, f'Order #{order.pk} is yours. Pick it up from {order.branch}.')
         return redirect('orders:detail', pk=order.pk)

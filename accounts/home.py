@@ -13,6 +13,7 @@ from orders.models import Order
 from restaurants.models import Restaurant, RestaurantStaff
 
 from .models import Rider, Role
+from orders.workflow import available_orders
 
 # Orders that still need someone to do something.
 ACTIVE_STATUSES = [
@@ -74,12 +75,16 @@ def rider_home(user):
     if rider is None:
         return {'rider': None}
     deliveries = Order.objects.filter(rider=rider)
+    active_deliveries = _order_list(
+        deliveries.filter(status__in=[Order.Status.ASSIGNED, Order.Status.PICKED_UP])
+    )
+    can_take_orders = rider.is_online and not active_deliveries
     return {
         'rider': rider,
         'is_verified': rider.verification_status == Rider.VerificationStatus.VERIFIED,
-        'active_deliveries': _order_list(
-            deliveries.filter(status__in=[Order.Status.ASSIGNED, Order.Status.PICKED_UP])
-        ),
+        'active_deliveries': active_deliveries,
+        'can_take_orders': can_take_orders,
+        'available_orders': available_orders()[:20] if can_take_orders else [],
         'delivered_today': deliveries.filter(
             status=Order.Status.DELIVERED, delivered_at__gte=_start_of_today()
         ).count(),
@@ -129,3 +134,4 @@ def admin_home(user):
         'pending_riders': Rider.objects.filter(verification_status=Rider.VerificationStatus.PENDING).count(),
         'active_count': Order.objects.filter(status__in=ACTIVE_STATUSES).count(),
     }
+

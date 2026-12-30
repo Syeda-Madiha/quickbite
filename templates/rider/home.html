@@ -55,6 +55,31 @@
 
     <div class="card">
       <div class="card-header"><h2>Your deliveries</h2><a href="{% url 'orders:list' %}">All deliveries →</a></div>
+      {% if can_take_orders %}
+      <div class="card" style="margin-bottom: 20px">
+        <div class="card-header"><h2>Available orders</h2></div>
+        <ul class="list">
+          {% for order in available_orders %}
+            <li class="list-item">
+              <div class="list-item-main">
+                <div class="list-item-title">{{ order.branch.restaurant.name }}</div>
+                <div class="faint">
+                  {{ order.branch.address }} · {{ order.get_payment_method_display }}{% if order.payment_status == 'pending' %}, collect Rs {{ order.total }}{% endif %}
+                </div>
+              </div>
+              <div class="row" style="flex-wrap: nowrap">
+                <span class="price">You earn Rs {{ order.rider_earning }}</span>
+                <form method="post" action="{% url 'orders:take' order.pk %}" class="inline">
+                  {% csrf_token %}<button class="btn btn-ok btn-sm">Take order</button>
+                </form>
+              </div>
+            </li>
+      {% empty %}
+        <li class="list-item muted">No orders are waiting right now. Refresh the page to check again.</li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endif %}
       {% if active_deliveries %}
         <div class="table-flush">{% include 'includes/order_rows.html' with orders=active_deliveries %}</div>
       {% else %}

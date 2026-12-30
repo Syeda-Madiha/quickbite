@@ -21,6 +21,7 @@ from core.ownership import roles_of
 
 from .models import Order, OrderStatusHistory
 from .services import refund_to_wallet
+from accounts.models import Rider, Role
 
 S = Order.Status
 
@@ -125,4 +126,30 @@ def change_status(order, new_status, user):
     order.save(update_fields=['status', 'delivered_at', 'payment_status', 'paid_at', 'updated_at'])
     order.save(update_fields=['status', 'delivered_at', 'updated_at'])
     OrderStatusHistory.objects.create(order=order, status=new_status, changed_by=user)
+    return order
+
+def available_orders():
+    return (
+        Order.objects.filter(status=S.ACCEPTED, rider=None)
+        .select_related('branch__restaurant')
+        .order_by('placed_at')
+    )
+
+@transaction.atomic
+def take_order(order_id, user):
+    rider = Rider.objects.select_for_update().get(user=user)
+    if rider.verification_status != Rider.VerificationStatus.VERIFIED or not rider.is_online:
+        raise StatusChangeError('Go online first, then you can take orders.')
+    if rider.deliveries.filter(status__in=[S.ASSIGNED, S.PICKED_UP]).exists():
+        raise StatusChangeError('Finish your current delivery first.')
+
+    # Lock the order. A second rider waits here, then finds it's no longer available.
+    order = Order.objects.select_for_update().filter(pk=order_id, status=S.ACCEPTED, rider=None).first()
+    if order is None:
+        raise StatusChangeError('This order is no longer available.')
+
+    order.rider = rider
+    order.status = S.ASSIGNED
+    order.save(update_fields=['rider', 'status', 'updated_at'])
+    OrderStatusHistory.objects.create(order=order, status=order.status, changed_by=user)
     return order
