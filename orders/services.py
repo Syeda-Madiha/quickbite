@@ -3,7 +3,6 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.utils import timezone
 
 from accounts.models import User
-from config import settings
 from payments.models import Wallet, WalletTransaction
 from restaurants.models import Branch
 from .models import Order, OrderItem, OrderStatusHistory
@@ -11,6 +10,7 @@ from django.db import transaction
 from django.contrib.gis.geos import Point
 from django.contrib.gis.db.models.functions import Distance
 from datetime import timedelta
+from django.conf import settings
 
 class OrderError(Exception):
     """Raised when an order can't be placed. The message is shown to the customer."""
@@ -49,8 +49,8 @@ def place_order(*, customer, branch, line_items, address, payment_method, delive
     home = Point(float(address.lng), float(address.lat), srid=4326)
     distance = Branch.objects.annotate(distance=Distance('location', home)).get(pk=branch.pk).distance
     # distance.m checks the distance in meters since we are storing the radius in meters
-    # if distance.m > branch.delivery_radius:
-    #     raise OrderError("This restaurant doesn't deliver to that address.")
+    if distance.m > branch.delivery_radius:
+        raise OrderError("This restaurant doesn't deliver to that address.")
 
     totals = calculate_totals(line_items)
     prep_minutes = calculate_prep_time(line_items)

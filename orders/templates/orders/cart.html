@@ -43,9 +43,7 @@
         <form method="post" action="{% url 'cart:clear' %}" class="inline" onsubmit="return confirm('Empty your cart?');">
           {% csrf_token %}<button class="btn btn-danger">Empty cart</button>
         </form>
-        <button class="btn btn-primary" disabled title="Checkout is the next step">
-            <a href="{% url 'cart:checkout' %}">Go to checkout</a>
-        </button>
+        <a class="btn btn-primary" href="{% url 'cart:checkout' %}">Go to checkout</a>
       </div>
     </div>
   {% else %}
