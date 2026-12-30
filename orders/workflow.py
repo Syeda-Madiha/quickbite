@@ -20,6 +20,7 @@ from accounts.models import Role
 from core.ownership import roles_of
 
 from .models import Order, OrderStatusHistory
+from .services import refund_to_wallet
 
 S = Order.Status
 
@@ -113,6 +114,15 @@ def change_status(order, new_status, user):
     order.status = new_status
     if new_status == S.DELIVERED:
         order.delivered_at = timezone.now()
+        # Cash or online transfer: the rider has just collected the money.
+        if order.payment_status == Order.PaymentStatus.PENDING:
+            order.payment_status = Order.PaymentStatus.PAID
+            order.paid_at = order.delivered_at
+    elif new_status in (S.REJECTED, S.CANCELLED):
+        # Only wallet orders are paid up front, so only they need a refund.
+        if order.payment_method == Order.PaymentMethod.WALLET and order.payment_status == Order.PaymentStatus.PAID:
+            refund_to_wallet(order)
+    order.save(update_fields=['status', 'delivered_at', 'payment_status', 'paid_at', 'updated_at'])
     order.save(update_fields=['status', 'delivered_at', 'updated_at'])
     OrderStatusHistory.objects.create(order=order, status=new_status, changed_by=user)
     return order

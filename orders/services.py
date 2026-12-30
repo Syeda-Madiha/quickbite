@@ -101,8 +101,16 @@ def pay_from_wallet(order):
     order.paid_at = timezone.now()
     order.save()
 
-
-
+def refund_to_wallet(order):
+    # Lock the wallet, so its balance can't change while we add to it.
+    wallet = Wallet.objects.select_for_update().get(customer=order.customer)
+    wallet.balance += order.total
+    wallet.save()
+    WalletTransaction.objects.create(
+        wallet=wallet, type=WalletTransaction.Type.REFUND, amount=order.total,
+        balance_after=wallet.balance, order=order, idempotency_key=f'order:{order.pk}:refund',
+    )
+    order.payment_status = Order.PaymentStatus.REFUNDED
 
 
 
