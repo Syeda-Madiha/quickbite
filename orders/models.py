@@ -64,7 +64,8 @@ class Order(models.Model):
     # What the customer tells the rider, for example "ring the bell twice".
     delivery_notes = models.CharField(max_length=100, null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
-
+    idempotency_key = models.UUIDField(unique=True, null=True, blank=True)
+    
     class Meta:
         db_table = 'orders'
         ordering = ['-placed_at']

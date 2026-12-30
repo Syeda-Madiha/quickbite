@@ -38,15 +38,15 @@ class Cart:
         return Branch.objects.select_related('restaurant').filter(pk=self.data['branch_id']).first()
 
     @property
-    def lines(self):
-        """The dishes in the cart. Any that are no longer sold are left out."""
+    def line_items(self):
+        """The items in the cart. Any that are no longer sold are left out."""
         items = MenuItem.objects.filter(
             pk__in=self.data['items'], branch_id=self.data['branch_id'],
             is_available=True, deleted_at__isnull=True,
             branch__restaurant__status=Restaurant.Status.ACTIVE,
         ).order_by('name')
-        lines = []
+        line_items = []
         for item in items:
             quantity = self.data['items'][str(item.pk)]
-            lines.append({'item': item, 'quantity': quantity, 'total': item.price * quantity})
-        return lines
+            line_items.append({'item': item, 'quantity': quantity, 'total': item.price * quantity})
+        return line_items
