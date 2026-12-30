@@ -5,7 +5,7 @@
 {% block content %}
   <div class="page-header"><h1>Your cart</h1></div>
 
-  {% if lines %}
+  {% if line_items %}
     <div class="card" style="margin-bottom: 16px">
       <div class="card-header">
         <div>
@@ -16,7 +16,7 @@
       </div>
 
       <ul class="list">
-        {% for line in lines %}
+        {% for line in line_items %}
           <li class="list-item">
             <div class="list-item-main">
               <div class="list-item-title">{{ line.item.name }}</div>
@@ -43,7 +43,9 @@
         <form method="post" action="{% url 'cart:clear' %}" class="inline" onsubmit="return confirm('Empty your cart?');">
           {% csrf_token %}<button class="btn btn-danger">Empty cart</button>
         </form>
-        <button class="btn btn-primary" disabled title="Checkout is the next step">Checkout (coming soon)</button>
+        <button class="btn btn-primary" disabled title="Checkout is the next step">
+            <a href="{% url 'cart:checkout' %}">Go to checkout</a>
+        </button>
       </div>
     </div>
   {% else %}
